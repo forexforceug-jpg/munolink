@@ -135,6 +135,7 @@ interface Props {
   currency?: string;
   userName?: string;
   userAvatar?: string | null;
+  userIsVerified?: boolean;
   description?: string | null;
   rating?: number | null;
   area?: string | null;
@@ -870,6 +871,7 @@ export function SceneRenderer({
   currency = 'UGX',
   userName = 'User',
   userAvatar = null,
+  userIsVerified = false,
   description = null,
   rating = null,
   area = null,
@@ -1507,7 +1509,15 @@ export function SceneRenderer({
             <Text style={styles.userName} numberOfLines={1}>
               {displayName}
             </Text>
-            {timeAgo && <Text style={styles.timeAgo}>• {timeAgo}</Text>}
+            {userIsVerified && (
+              <Ionicons
+                name="checkmark-circle"
+                size={14}
+                color="#4A7DFF"
+                style={styles.verifiedIcon}
+              />
+            )}
+            {timeAgo && <Text style={styles.timeAgo}>�?� {timeAgo}</Text>}
           </View>
 
           {description && (
@@ -1828,6 +1838,13 @@ const styles = StyleSheet.create({
     textShadowOffset: { width: 0, height: 1 },
     textShadowRadius: 3,
     flexShrink: 1,
+  },
+  verifiedIcon: {
+    marginLeft: 4,
+    flexShrink: 0,
+    textShadowColor: 'rgba(0,0,0,0.85)',
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 2,
   },
   timeAgo: {
     color: 'rgba(255,255,255,0.7)',

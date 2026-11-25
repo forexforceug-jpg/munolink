@@ -428,7 +428,7 @@ export const recommendationService = {
 
     console.log(`📊 Returning ${unique.length} personalized opportunities (${productCount} products, ${serviceCount} services)`);
 
-    return unique;
+    return this.prioritizeFeatured(unique);
   },
 
   // ============================================================
@@ -570,6 +570,9 @@ export const recommendationService = {
 
     score += locationScore;
 
+    if (opp.isFeatured) score += 15;
+    if (opp.userIsVerified) score += 5;
+
     return Math.min(Math.round(score), 100);
   },
 
@@ -642,7 +645,11 @@ export const recommendationService = {
       
       // Add stock bonus
       if (opp.inStock !== false) score += 10;
-      
+
+      // Admin-approved featured posts and blue-tick sellers rank higher.
+      if (opp.isFeatured) score += 40;
+      if (opp.userIsVerified) score += 8;
+
       return { ...opp, score };
     });
 
@@ -681,7 +688,7 @@ export const recommendationService = {
 
     console.log(`📍 Returning ${unique.length} location-based opportunities (${productCount} products, ${serviceCount} services)`);
 
-    return unique;
+    return this.prioritizeFeatured(unique);
   },
 
   // ============================================================
@@ -746,7 +753,7 @@ export const recommendationService = {
 
     console.log(`📊 Returning ${unique.length} new user recommendations (${productCount} products, ${serviceCount} services)`);
 
-    return unique;
+    return this.prioritizeFeatured(unique);
   },
 
   // ============================================================
@@ -825,6 +832,9 @@ export const recommendationService = {
       score += imageWeight * 0.2;
     }
 
+    if (opp.isFeatured) score += 20;
+    if (opp.userIsVerified) score += 5;
+
     return Math.min(Math.round(score), 100);
   },
 
@@ -884,6 +894,26 @@ export const recommendationService = {
       console.error('Error getting saved items:', error);
       return [];
     }
+  },
+
+  // ============================================================
+  // UTILITY: ADMIN-FEATURED POSTS FIRST
+  // ============================================================
+  prioritizeFeatured<T extends Opportunity>(items: T[]): T[] {
+    return [...items].sort((a, b) => {
+      const aFeatured = a.isFeatured ? 0 : 1;
+      const bFeatured = b.isFeatured ? 0 : 1;
+      if (aFeatured !== bFeatured) return aFeatured - bFeatured;
+
+      if (a.isFeatured && b.isFeatured) {
+        const priorityDiff =
+          (a.featuredPriority ?? Number.MAX_SAFE_INTEGER) -
+          (b.featuredPriority ?? Number.MAX_SAFE_INTEGER);
+        if (priorityDiff !== 0) return priorityDiff;
+      }
+
+      return ((b as any).score || 0) - ((a as any).score || 0);
+    });
   },
 
   // ============================================================

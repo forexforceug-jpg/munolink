@@ -85,6 +85,10 @@ export interface Opportunity {
   isSaved?: boolean;
   distance?: number;
   specifications?: any;
+  userIsVerified?: boolean;
+  isFeatured?: boolean;
+  featuredPriority?: number | null;
+  featuredLabel?: string | null;
 }
 
 // ============================================================
@@ -205,17 +209,18 @@ export const feedService = {
           latitude: number | null;
           longitude: number | null;
           phone_number: string | null;
+          kyc_verified: boolean | null;
         }
       > = {};
 
       if (userIds.length > 0) {
         const { data: users, error: usersError } = await backendData
           .from('users')
-          .select('id, full_name, avatar_url, latitude, longitude, phone_number')
+          .select('id, full_name, avatar_url, latitude, longitude, phone_number, kyc_verified')
           .in('id', userIds);
 
         if (usersError) {
-          console.error('❌ Error fetching users:', usersError);
+          console.error('�?O Error fetching users:', usersError);
         } else if (users) {
           users.forEach((user: any) => {
             userMap[user.id] = {
@@ -224,6 +229,7 @@ export const feedService = {
               latitude: user.latitude || null,
               longitude: user.longitude || null,
               phone_number: user.phone_number || null,
+              kyc_verified: user.kyc_verified ?? null,
             };
           });
           console.log(`👤 Found ${Object.keys(userMap).length} users`);
@@ -297,6 +303,30 @@ export const feedService = {
         console.log('⚠️ Comment fetch failed:', e);
       }
 
+      let featuredMap = new Map<string, FeaturedOpportunityRow>();
+      try {
+        const { data: featuredRows } = await backendData
+          .from('featured_opportunities')
+          .select('*')
+          .order('priority', { ascending: true });
+
+        const now = Date.now();
+        ((featuredRows || []) as FeaturedOpportunityRow[]).forEach((row) => {
+          if (row.item_type && row.item_type !== 'product') return;
+          if (row.end_date) {
+            const endTime = new Date(row.end_date).getTime();
+            if (!Number.isNaN(endTime) && endTime <= now) return;
+          }
+          if (!featuredMap.has(row.item_id)) {
+            featuredMap.set(row.item_id, row);
+          }
+        });
+      } catch (featuredError) {
+        if (__DEV__) {
+          console.warn('Featured opportunities unavailable:', featuredError);
+        }
+      }
+
       // Build opportunities
       const opportunities: Opportunity[] = catalogPosts.map((post: any) => {
         const userInfo = post.user_id ? userMap[post.user_id] : null;
@@ -349,6 +379,8 @@ export const feedService = {
           });
         }
 
+        const featuredRow = featuredMap.get(post.id);
+
         return {
           id: post.id,
           title: post.name || 'Untitled',
@@ -370,6 +402,10 @@ export const feedService = {
           userLatitude: userInfo?.latitude || null,
           userLongitude: userInfo?.longitude || null,
           userPhone: userInfo?.phone_number || null,
+          userIsVerified: Boolean(userInfo?.kyc_verified),
+          isFeatured: Boolean(featuredRow),
+          featuredPriority: featuredRow?.priority ?? null,
+          featuredLabel: featuredRow?.custom_label || null,
           hashtags: post.tags || [],
           video: post.video || null,
           video_thumbnail: post.video_thumbnail || null,
@@ -582,10 +618,9 @@ export const feedService = {
   },
 
   /**
-   * Featured rail is sourced separately from the feed:
-   * 1. Admin selections from `featured_opportunities` (priority ordered).
-   * 2. Trending posts by real engagement when nothing is curated.
-   * The personalized/location feed ordering is never used here.
+   * Featured rail is sourced only from admin-approved
+   * `featured_opportunities` rows, priority ordered. There is no
+   * trending fallback: if nothing is approved, the rail is empty.
    */
   getFeaturedOpportunities: async (
     opportunities: Opportunity[],
@@ -594,6 +629,8 @@ export const feedService = {
     if (!opportunities.length) return [];
 
     const rows = await feedService.getFeaturedOpportunityRows();
+    if (!rows.length) return [];
+
     const byId = new Map(opportunities.map((opp) => [opp.id, opp]));
 
     const curated: Opportunity[] = [];
@@ -601,16 +638,17 @@ export const feedService = {
       if (row.item_type && row.item_type !== 'product') continue;
       const opp = byId.get(row.item_id);
       if (opp && !curated.some((item) => item.id === opp.id)) {
-        curated.push(opp);
+        curated.push({
+          ...opp,
+          isFeatured: true,
+          featuredPriority: row.priority ?? 0,
+          featuredLabel: row.custom_label || 'Featured',
+        });
       }
       if (curated.length >= limit) break;
     }
 
-    if (curated.length > 0) {
-      return curated;
-    }
-
-    return getTrendingOpportunities(opportunities, limit);
+    return curated;
   },
 
   /**
@@ -637,7 +675,7 @@ export const feedService = {
 
       const { data: userData } = await backendData
         .from('users')
-        .select('full_name, avatar_url, latitude, longitude, phone_number')
+        .select('full_name, avatar_url, latitude, longitude, phone_number, kyc_verified')
         .eq('id', data.user_id)
         .single();
 
@@ -708,6 +746,8 @@ export const feedService = {
         userLatitude: userData?.latitude || null,
         userLongitude: userData?.longitude || null,
         userPhone: userData?.phone_number || null,
+        userIsVerified: Boolean(userData?.kyc_verified),
+        isFeatured: Boolean(data.is_featured),
         hashtags: data.tags || [],
         video: data.video || null,
         video_thumbnail: data.video_thumbnail || null,

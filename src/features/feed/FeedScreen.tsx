@@ -1637,6 +1637,7 @@ export const FeedScreen = ({ navigation, route }: FeedScreenProps) => {
             currency={item.currency || 'UGX'}
             userName={item.userFullName || 'User'}
             userAvatar={item.userAvatar || null}
+            userIsVerified={item.userIsVerified === true}
             description={item.description || null}
             rating={null}
             area={item.area || null}

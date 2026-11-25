@@ -42,8 +42,15 @@ const FeaturedItem = ({ item, onPress }: any) => (
     <Image source={{ uri: item.imageUrl }} style={styles.featuredImage} resizeMode="cover" />
     <View style={styles.featuredOverlay}>
       <Text style={styles.featuredTitle} numberOfLines={1}>{item.title}</Text>
-      <Text style={styles.featuredShop}>{item.userFullName}</Text>
-      <Text style={styles.featuredPrice}>UGX {item.price?.toLocaleString()}</Text>
+      <View style={styles.featuredShopRow}>
+        <Text style={styles.featuredShop} numberOfLines={1}>{item.userFullName}</Text>
+        {item.userIsVerified && (
+          <Ionicons name="checkmark-circle" size={11} color="#4A7DFF" />
+        )}
+      </View>
+      <Text style={styles.featuredPrice}>
+        {item.currency || 'UGX'} {item.price?.toLocaleString()}
+      </Text>
     </View>
   </TouchableOpacity>
 );
@@ -322,10 +329,16 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '700',
   },
+  featuredShopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    marginTop: 3,
+  },
   featuredShop: {
     color: '#A0A1A5',
     fontSize: 10,
-    marginTop: 3,
+    flexShrink: 1,
   },
   featuredPrice: {
     color: '#AFC4FF',
