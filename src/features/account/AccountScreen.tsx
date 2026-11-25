@@ -47,7 +47,7 @@ import { locationService } from '../../services/location.service';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { BottomSheetModalProvider } from '@gorhom/bottom-sheet';
 import { useIsFocused } from '@react-navigation/native';
-import { getTabBarHeight } from '../../navigation/TabNavigator';
+import { getTabBarHeight } from '../../navigation/tabBarLayout';
 
 const { width, height } = Dimensions.get('window');
 
@@ -364,7 +364,7 @@ const GridPostItem = ({ item, onPress, onLongPress }: any) => {
         </Pressable>
       )}
 
-      <View style={styles.gridPostOverlay} pointerEvents="none">
+      <View style={[styles.gridPostOverlay, { pointerEvents: 'none' }]}>
         <LinearGradient
           colors={['transparent', 'rgba(0,0,0,0.7)']}
           style={styles.gridPostGradient}
@@ -442,7 +442,7 @@ const GuestAccountScreen = ({ navigation }: any) => {
 
 const ItemMediaLoadingSpinner: React.FC = () => {
   return (
-    <View style={styles.itemMediaSpinnerOverlay} pointerEvents="none">
+    <View style={[styles.itemMediaSpinnerOverlay, { pointerEvents: 'none' }]}>
       <ActivityIndicator size="large" color="#FFFFFF" />
     </View>
   );
@@ -3268,7 +3268,7 @@ const AccountContent: React.FC<AccountContentProps> = ({
         ]}
         edges={['top']}
       >
-        <StatusBar barStyle="light-content" backgroundColor="#0D0D1A" />
+        <StatusBar barStyle="light-content" backgroundColor="#0B0B0D" />
         <View style={styles.loadingContainer}>
           <ActivityIndicator size="large" color="#4A7DFF" />
           <Text style={styles.loadingText}>Loading...</Text>
@@ -3289,7 +3289,7 @@ const AccountContent: React.FC<AccountContentProps> = ({
 
     return (
       <View style={styles.fullscreenContainer}>
-        <StatusBar barStyle="light-content" backgroundColor="#0D0D1A" />
+        <StatusBar barStyle="light-content" backgroundColor="#0B0B0D" />
 
         <TouchableOpacity
           style={styles.fullscreenBackButton}
@@ -3562,7 +3562,7 @@ const AccountContent: React.FC<AccountContentProps> = ({
       ]}
       edges={['top']}
     >
-      <StatusBar barStyle="light-content" backgroundColor="#0D0D1A" />
+      <StatusBar barStyle="light-content" backgroundColor="#0B0B0D" />
 
       <View style={styles.header}>
         <Text style={styles.headerTitle}>Account</Text>
@@ -3912,7 +3912,7 @@ export const AccountScreen = ({ navigation }: any) => {
   const isGrid = viewMode === 'grid';
 
   return (
-    <GestureHandlerRootView style={{ flex: 1, backgroundColor: '#0D0D1A' }}>
+    <GestureHandlerRootView style={{ flex: 1, backgroundColor: '#0B0B0D' }}>
       <BottomSheetModalProvider>
         <ResponsiveLayout
           currentRoute={searchPanelOpen ? 'Search' : 'Account'}
@@ -4020,10 +4020,10 @@ export const AccountScreen = ({ navigation }: any) => {
 // STYLES
 // ============================================================
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#0D0D1A' },
+  container: { flex: 1, backgroundColor: '#0B0B0D' },
   containerWeb: {
     flex: 1,
-    backgroundColor: '#0D0D1A',
+    backgroundColor: '#0B0B0D',
     height: '100dvh' as any,
     maxHeight: '100dvh' as any,
     overflow: 'hidden',
@@ -4046,16 +4046,26 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingHorizontal: 16,
-    paddingTop: 12,
-    paddingBottom: 12,
+    paddingTop: 8,
+    paddingBottom: 8,
+    backgroundColor: '#0B0B0D',
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: 'rgba(255,255,255,0.06)',
   },
-  headerTitle: { color: '#FFFFFF', fontSize: 20, fontWeight: 'bold' },
-  headerRight: { flexDirection: 'row', gap: 12 },
-  headerIcon: { padding: 4 },
+  headerTitle: { color: '#F3F4F6', fontSize: 18, fontWeight: '700' },
+  headerRight: { flexDirection: 'row', gap: 8 },
+  headerIcon: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(255,255,255,0.06)',
+  },
   scrollContent: { paddingHorizontal: 16, paddingBottom: 100 },
   bottomSpacer: { height: 20 },
 
-  guestContainer: { flex: 1, backgroundColor: '#0D0D1A', paddingHorizontal: 24 },
+  guestContainer: { flex: 1, backgroundColor: '#0B0B0D', paddingHorizontal: 24 },
   guestHeader: { paddingTop: 12, paddingBottom: 8 },
   guestHeaderTitle: { color: '#FFFFFF', fontSize: 20, fontWeight: 'bold' },
   guestContent: {
@@ -4129,7 +4139,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     padding: 4,
     borderWidth: 2,
-    borderColor: '#0D0D1A',
+    borderColor: '#0B0B0D',
   },
   username: {
     color: '#FFFFFF',
@@ -4346,10 +4356,7 @@ const styles = StyleSheet.create({
     borderRadius: 30,
     overflow: 'hidden',
     elevation: 6,
-    shadowColor: '#4A7DFF',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
+    boxShadow: '0px 4px 8px rgba(74, 125, 255, 0.3)',
     zIndex: 100,
   },
   fabGradient: {
@@ -4364,7 +4371,7 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   modalContent: {
-    backgroundColor: '#1A1A2E',
+    backgroundColor: '#12151C',
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
     maxHeight: height * 0.9,
@@ -4539,7 +4546,7 @@ const styles = StyleSheet.create({
     height: 80,
     borderRadius: 40,
     borderWidth: 3,
-    borderColor: '#1A1A2E',
+    borderColor: '#12151C',
   },
   editAvatarButton: {
     position: 'absolute',
@@ -4552,7 +4559,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     borderWidth: 2,
-    borderColor: '#1A1A2E',
+    borderColor: '#12151C',
   },
   editForm: {
     marginTop: 16,
@@ -4570,7 +4577,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(0,0,0,0.5)',
   },
   settingsSheet: {
-    backgroundColor: '#1A1A2E',
+    backgroundColor: '#12151C',
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
     paddingHorizontal: 16,

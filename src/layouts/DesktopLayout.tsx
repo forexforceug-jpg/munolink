@@ -246,15 +246,15 @@ export function DesktopLayout({
             </View>
 
             {!fullWidth && (
-              <View style={styles.rightGutterColumn} pointerEvents="box-none">
+              <View style={[styles.rightGutterColumn, { pointerEvents: 'box-none' }]}>
                 {desktopActionRail && (
-                  <View style={styles.railSlot} pointerEvents="box-none">
+                  <View style={[styles.railSlot, { pointerEvents: 'box-none' }]}>
                     {desktopActionRail}
                   </View>
                 )}
 
                 {desktopNavArrows && (
-                  <View style={styles.navArrowsSlot} pointerEvents="box-none">
+                  <View style={[styles.navArrowsSlot, { pointerEvents: 'box-none' }]}>
                     {desktopNavArrows}
                   </View>
                 )}

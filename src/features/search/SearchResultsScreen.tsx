@@ -105,6 +105,7 @@ interface SearchResultsScreenProps {
       results: SearchResult[];
       query: string;
       initialIndex?: number;
+      initialViewMode?: 'grid' | 'fullscreen';
       intent?: SearchIntent;
       hasResults?: boolean;
       totalResults?: number;
@@ -270,7 +271,7 @@ const GridResultCard = React.memo(({ item, onPress }: any) => {
 
 const ItemMediaLoadingSpinner: React.FC = () => {
   return (
-    <View style={styles.itemMediaSpinnerOverlay} pointerEvents="none">
+    <View style={[styles.itemMediaSpinnerOverlay, { pointerEvents: 'none' }]}>
       <ActivityIndicator size="large" color="#FFFFFF" />
     </View>
   );
@@ -879,31 +880,6 @@ const SearchResultsContent: React.FC<SearchResultsContentProps> = ({
     [handleGridItemPress]
   );
 
-  const ListHeader = useMemo(() => {
-    return (
-      <View style={styles.filterContainer}>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.filterContent}
-        >
-          {categories.map((filter) => {
-            const count = filterCounts[filter.key] || 0;
-            return (
-              <FilterChip
-                key={filter.key}
-                label={filter.label}
-                selected={activeFilter === filter.key}
-                count={count}
-                onPress={() => handleFilterPress(filter.key)}
-              />
-            );
-          })}
-        </ScrollView>
-      </View>
-    );
-  }, [categories, activeFilter, filterCounts, handleFilterPress]);
-
   const handleCloseAI = useCallback(() => {
     setShowAIModal(false);
     setSelectedOpportunity(null);
@@ -1225,7 +1201,7 @@ const SearchResultsContent: React.FC<SearchResultsContentProps> = ({
         ]}
         edges={['top']}
       >
-        <StatusBar barStyle="light-content" backgroundColor="#0D0D1A" />
+        <StatusBar barStyle="light-content" backgroundColor="#0B0B0D" />
         <ActivityIndicator size="large" color="#4A7DFF" />
         <Text style={styles.loadingText}>Loading results...</Text>
       </SafeAreaView>
@@ -1241,7 +1217,7 @@ const SearchResultsContent: React.FC<SearchResultsContentProps> = ({
         ]}
         edges={['top']}
       >
-        <StatusBar barStyle="light-content" backgroundColor="#0D0D1A" />
+        <StatusBar barStyle="light-content" backgroundColor="#0B0B0D" />
         <TouchableOpacity
           style={styles.emptyBackButton}
           onPress={() => navigation.goBack()}
@@ -1263,7 +1239,7 @@ const SearchResultsContent: React.FC<SearchResultsContentProps> = ({
   if (viewMode === 'fullscreen') {
     return (
       <View style={styles.container}>
-        <StatusBar barStyle="light-content" backgroundColor="#0D0D1A" />
+        <StatusBar barStyle="light-content" backgroundColor="#0B0B0D" />
 
         <TouchableOpacity
           style={styles.backButton}
@@ -1547,21 +1523,38 @@ const SearchResultsContent: React.FC<SearchResultsContentProps> = ({
       ]}
       edges={['top']}
     >
-      <StatusBar barStyle="light-content" backgroundColor="#0D0D1A" />
+      <StatusBar barStyle="light-content" backgroundColor="#0B0B0D" />
 
       <View style={[styles.header, isDesktop && styles.headerDesktop]}>
-        <View style={styles.headerLeft}>
-          <TouchableOpacity
-            onPress={() => navigation.goBack()}
-            style={styles.backButtonHeader}
-          >
-            <Ionicons name="arrow-back" size={24} color="#FFFFFF" />
-          </TouchableOpacity>
-          <Text style={styles.headerTitle} numberOfLines={1}>
-            {query || 'Search'}
-          </Text>
-        </View>
-        <Text style={styles.headerSubtitle}>{filteredResults.length}</Text>
+        <TouchableOpacity
+          onPress={() => navigation.goBack()}
+          style={styles.backButtonHeader}
+          accessibilityLabel="Go back"
+        >
+          <Ionicons name="arrow-back" size={20} color="#F3F4F6" />
+        </TouchableOpacity>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={styles.filterScroll}
+          contentContainerStyle={styles.filterContent}
+        >
+          {categories.map((filter) => {
+            const count = filterCounts[filter.key] || 0;
+            return (
+              <FilterChip
+                key={filter.key}
+                label={filter.label}
+                selected={activeFilter === filter.key}
+                count={count}
+                onPress={() => handleFilterPress(filter.key)}
+              />
+            );
+          })}
+        </ScrollView>
+        {isDesktop && (
+          <Text style={styles.headerSubtitle}>{filteredResults.length}</Text>
+        )}
       </View>
 
       {intent &&
@@ -1639,7 +1632,6 @@ const SearchResultsContent: React.FC<SearchResultsContentProps> = ({
         maxToRenderPerBatch={10}
         windowSize={5}
         initialNumToRender={8}
-        ListHeaderComponent={ListHeader}
         ListEmptyComponent={
           <View style={styles.emptyGrid}>
             <Ionicons name="filter-outline" size={48} color="#8A8AAE" />
@@ -1655,7 +1647,6 @@ const SearchResultsContent: React.FC<SearchResultsContentProps> = ({
             </TouchableOpacity>
           </View>
         }
-        stickyHeaderIndices={[0]}
       />
 
       <StyledAlert
@@ -1680,7 +1671,9 @@ export const SearchResultsScreen = ({
 }: SearchResultsScreenProps) => {
   const { isDesktop } = useBreakpoint();
 
-  const [viewMode, setViewMode] = useState<'grid' | 'fullscreen'>('grid');
+  const [viewMode, setViewMode] = useState<'grid' | 'fullscreen'>(
+    route.params?.initialViewMode === 'fullscreen' ? 'fullscreen' : 'grid'
+  );
 
   const [fsState, setFsState] = useState<{
     fullscreenIndex: number;
@@ -1829,7 +1822,7 @@ export const SearchResultsScreen = ({
   const isGrid = viewMode === 'grid';
 
   return (
-    <GestureHandlerRootView style={{ flex: 1, backgroundColor: '#0D0D1A' }}>
+    <GestureHandlerRootView style={{ flex: 1, backgroundColor: '#0B0B0D' }}>
       <BottomSheetModalProvider>
         <ResponsiveLayout
           currentRoute="Search"
@@ -1935,17 +1928,17 @@ export const SearchResultsScreen = ({
 // STYLES
 // ============================================================
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#0D0D1A' },
-  containerDesktop: { backgroundColor: '#0D0D1A', padding: 24 },
+  container: { flex: 1, backgroundColor: '#0B0B0D' },
+  containerDesktop: { backgroundColor: '#0B0B0D', padding: 24 },
   centered: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#0D0D1A',
+    backgroundColor: '#0B0B0D',
     padding: 20,
   },
   loadingText: { color: '#8A8AAE', fontSize: 14, marginTop: 12 },
-  list: { flex: 1, backgroundColor: '#0D0D1A' },
+  list: { flex: 1, backgroundColor: '#0B0B0D' },
 
   itemMediaSpinnerOverlay: {
     ...StyleSheet.absoluteFill,
@@ -1957,21 +1950,23 @@ const styles = StyleSheet.create({
 
   header: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingTop: 8,
+    gap: 8,
+    paddingHorizontal: 12,
+    paddingTop: 6,
     paddingBottom: 8,
-    backgroundColor: '#0D0D1A',
+    backgroundColor: '#0B0B0D',
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: 'rgba(255,255,255,0.06)',
   },
   headerDesktop: {
     paddingHorizontal: 0,
     paddingTop: 0,
-    paddingBottom: 12,
+    paddingBottom: 10,
   },
   containerWeb: {
     flex: 1,
-    backgroundColor: '#0D0D1A',
+    backgroundColor: '#0B0B0D',
     height: '100dvh' as any,
     maxHeight: '100dvh' as any,
     overflow: 'hidden',
@@ -1983,14 +1978,22 @@ const styles = StyleSheet.create({
     gap: 12,
     flex: 1,
   },
-  backButtonHeader: { padding: 4 },
+  backButtonHeader: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(255,255,255,0.06)',
+  },
   headerTitle: {
     fontSize: 24,
     fontWeight: 'bold',
     color: '#FFFFFF',
     flex: 1,
   },
-  headerSubtitle: { color: '#8A8AAE', fontSize: 14, marginLeft: 8 },
+  headerSubtitle: { color: '#8F98A3', fontSize: 12, marginLeft: 4 },
+  filterScroll: { flex: 1 },
 
   intentContainer: {
     backgroundColor: 'rgba(13, 13, 26, 0.9)',
@@ -2016,46 +2019,40 @@ const styles = StyleSheet.create({
   intentChipText: { color: '#8A8AAE', fontSize: 10 },
 
   filterContainer: {
-    backgroundColor: '#0D0D1A',
-    paddingVertical: 8,
+    backgroundColor: '#0B0B0D',
+    paddingVertical: 6,
     paddingHorizontal: 4,
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255,255,255,0.05)',
-    minHeight: 48,
-    maxHeight: 56,
   },
   filterContent: {
-    paddingHorizontal: 12,
-    gap: 8,
+    paddingHorizontal: 2,
+    gap: 6,
     alignItems: 'center',
   },
   filterChip: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 14,
-    paddingVertical: 6,
-    borderRadius: 16,
-    backgroundColor: 'rgba(255,255,255,0.06)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.08)',
-    gap: 4,
-    minHeight: 32,
+    justifyContent: 'center',
+    paddingHorizontal: 12,
+    height: 30,
+    borderRadius: 15,
+    backgroundColor: 'transparent',
+    gap: 5,
   },
   filterChipActive: {
-    backgroundColor: 'rgba(74, 125, 255, 0.15)',
-    borderColor: '#4A7DFF',
+    backgroundColor: 'rgba(74,125,255,0.16)',
   },
-  filterChipText: { color: '#8A8AAE', fontSize: 12, fontWeight: '500' },
-  filterChipTextActive: { color: '#4A7DFF' },
+  filterChipText: { color: '#8F98A3', fontSize: 12, fontWeight: '600' },
+  filterChipTextActive: { color: '#F3F4F6' },
   filterChipBadge: {
-    backgroundColor: '#4A7DFF',
-    borderRadius: 8,
+    backgroundColor: 'rgba(74,125,255,0.9)',
+    borderRadius: 7,
     paddingHorizontal: 4,
-    paddingVertical: 1,
-    minWidth: 16,
+    minWidth: 15,
+    height: 15,
+    justifyContent: 'center',
     alignItems: 'center',
   },
-  filterChipBadgeText: { color: '#FFFFFF', fontSize: 8, fontWeight: 'bold' },
+  filterChipBadgeText: { color: '#FFFFFF', fontSize: 8, fontWeight: '700' },
 
   gridContainer: { padding: 4, paddingBottom: 20 },
   gridCard: {
@@ -2191,7 +2188,7 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(255,255,255,0.05)',
   },
 
-  emptyContainer: { flex: 1, backgroundColor: '#0D0D1A' },
+  emptyContainer: { flex: 1, backgroundColor: '#0B0B0D' },
   emptyBackButton: {
     flexDirection: 'row',
     alignItems: 'center',

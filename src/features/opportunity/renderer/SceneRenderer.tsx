@@ -668,8 +668,8 @@ const VideoItem = memo(
             height,
             justifyContent: 'center',
             alignItems: 'center',
+            pointerEvents: 'box-none',
           }}
-          pointerEvents="box-none"
         >
           <VideoView
             player={player}
@@ -687,7 +687,7 @@ const VideoItem = memo(
         />
 
         {showReplayButton && (
-          <View style={styles.videoControlsOverlay} pointerEvents="none">
+          <View style={[styles.videoControlsOverlay, { pointerEvents: 'none' }]}>
             <View style={styles.videoPlayButton}>
               <Ionicons
                 name="refresh-circle"
@@ -754,8 +754,11 @@ const MediaOverlays: React.FC<MediaOverlaysProps> = ({
 
   return (
     <View
-      style={[StyleSheet.absoluteFill, styles.overlayLayer]}
-      pointerEvents="none"
+      style={[
+        StyleSheet.absoluteFill,
+        styles.overlayLayer,
+        { pointerEvents: 'none' },
+      ]}
     >
       {tint && (
         <View style={[StyleSheet.absoluteFill, { backgroundColor: tint }]} />
@@ -1333,7 +1336,7 @@ export function SceneRenderer({
       />
 
       {totalItems > 1 && !currentIsVideo && isDesktop && (
-        <View style={styles.tapContainer} pointerEvents="box-none">
+        <View style={[styles.tapContainer, { pointerEvents: 'box-none' }]}>
           <TouchableOpacity
             style={styles.tapArea}
             onPress={() => {
@@ -1365,13 +1368,87 @@ export function SceneRenderer({
         locations={[0, 0.35, 0.7, 1]}
         start={{ x: 0.5, y: 0 }}
         end={{ x: 0.5, y: 1 }}
-        style={[styles.infoScrim, { height: Math.max(260, height * 0.55) }]}
-        pointerEvents="none"
+        style={[
+          styles.infoScrim,
+          { height: Math.max(260, height * 0.55), pointerEvents: 'none' },
+        ]}
       />
+
+      {commerceMenuOpen && (
+        <TouchableOpacity
+          style={styles.commerceBackdrop}
+          activeOpacity={1}
+          onPress={() => setCommerceMenuOpen(false)}
+          accessibilityLabel="Close purchase actions"
+        />
+      )}
 
       <View
         style={[styles.bottomContainer, { bottom: computedBottomOffset }]}
       >
+        {showCommerceActions && (
+          <View style={styles.commerceActions}>
+            {commerceMenuOpen && (
+              <View style={styles.commerceMenu}>
+                <Text style={styles.commerceMenuHeader}>Actions</Text>
+                {canCheckout && (
+                  <TouchableOpacity
+                    style={styles.commerceMenuAction}
+                    onPress={() => {
+                      setCommerceMenuOpen(false);
+                      onCheckoutPress?.();
+                    }}
+                    activeOpacity={0.75}
+                  >
+                    <View style={[styles.commerceMenuIcon, styles.commerceMenuIconPrimary]}>
+                      <Ionicons name="wallet-outline" size={18} color="#4A7DFF" />
+                    </View>
+                    <View style={styles.commerceMenuLabels}>
+                      <Text style={styles.commerceMenuText}>Checkout</Text>
+                      <Text style={styles.commerceMenuSubtext}>Buy this item now</Text>
+                    </View>
+                    <Ionicons name="chevron-forward" size={16} color="rgba(255,255,255,0.35)" />
+                  </TouchableOpacity>
+                )}
+                {canCheckout && canNegotiate && <View style={styles.commerceMenuDivider} />}
+                {canNegotiate && (
+                  <TouchableOpacity
+                    style={styles.commerceMenuAction}
+                    onPress={() => {
+                      setCommerceMenuOpen(false);
+                      onInboxPress?.();
+                    }}
+                    activeOpacity={0.75}
+                  >
+                    <View style={[styles.commerceMenuIcon, styles.commerceMenuIconAccent]}>
+                      <Ionicons name="chatbubble-ellipses-outline" size={18} color="#2ECC71" />
+                    </View>
+                    <View style={styles.commerceMenuLabels}>
+                      <Text style={styles.commerceMenuText}>Negotiate</Text>
+                      <Text style={styles.commerceMenuSubtext}>Message the seller</Text>
+                    </View>
+                    <Ionicons name="chevron-forward" size={16} color="rgba(255,255,255,0.35)" />
+                  </TouchableOpacity>
+                )}
+              </View>
+            )}
+            <TouchableOpacity
+              style={[styles.commerceTrigger, commerceMenuOpen && styles.commerceTriggerActive]}
+              onPress={() => setCommerceMenuOpen((isOpen) => !isOpen)}
+              activeOpacity={0.85}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              accessibilityRole="button"
+              accessibilityLabel={commerceMenuOpen ? 'Close purchase actions' : 'Purchase actions'}
+            >
+              <Ionicons
+                name={commerceMenuOpen ? 'close' : 'pricetags-outline'}
+                size={22}
+                color="#FFFFFF"
+              />
+            </TouchableOpacity>
+          </View>
+        )}
+
         <View style={styles.dotsContainer}>
           {safeMedia.map((_, index) => {
             const isActive = index === currentIndex;
@@ -1462,50 +1539,6 @@ export function SceneRenderer({
           )}
         </View>
 
-        {showCommerceActions && (
-          <View style={styles.commerceActions}>
-            {commerceMenuOpen && (
-              <View style={styles.commerceMenu}>
-                {canCheckout && (
-                  <TouchableOpacity
-                    style={styles.commerceMenuAction}
-                    onPress={() => {
-                      setCommerceMenuOpen(false);
-                      onCheckoutPress?.();
-                    }}
-                    activeOpacity={0.75}
-                  >
-                    <Ionicons name="wallet-outline" size={17} color="#FFFFFF" />
-                    <Text style={styles.commerceMenuText}>Checkout</Text>
-                  </TouchableOpacity>
-                )}
-                {canNegotiate && (
-                  <TouchableOpacity
-                    style={styles.commerceMenuAction}
-                    onPress={() => {
-                      setCommerceMenuOpen(false);
-                      onInboxPress?.();
-                    }}
-                    activeOpacity={0.75}
-                  >
-                    <Ionicons name="chatbubble-ellipses-outline" size={17} color="#FFFFFF" />
-                    <Text style={styles.commerceMenuText}>Negotiate</Text>
-                  </TouchableOpacity>
-                )}
-              </View>
-            )}
-            <TouchableOpacity
-              style={styles.commerceTrigger}
-              onPress={() => setCommerceMenuOpen((isOpen) => !isOpen)}
-              activeOpacity={0.8}
-              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-              accessibilityRole="button"
-              accessibilityLabel={commerceMenuOpen ? 'Close purchase actions' : 'Purchase actions'}
-            >
-              <Ionicons name="bag-handle-outline" size={20} color="#FFFFFF" />
-            </TouchableOpacity>
-          </View>
-        )}
       </View>
 
       <View style={styles.sceneCounter}>
@@ -1589,10 +1622,7 @@ const styles = StyleSheet.create({
   videoProgressBarThumb: {
     position: 'absolute',
     backgroundColor: '#FFFFFF',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.4,
-    shadowRadius: 2,
+    boxShadow: '0px 1px 2px rgba(0, 0, 0, 0.4)',
     elevation: 3,
   },
 
@@ -1604,7 +1634,6 @@ const styles = StyleSheet.create({
   },
   savedOverlayText: {
     fontWeight: '800',
-    textShadowOffset: { width: 0, height: 2 },
   },
 
   tapContainer: {
@@ -1639,51 +1668,105 @@ const styles = StyleSheet.create({
     gap: 8,
     marginBottom: 8,
   },
+  commerceBackdrop: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+  },
   commerceActions: {
-    alignSelf: 'center',
+    alignSelf: 'stretch',
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 10,
+    marginBottom: 14,
     zIndex: 30,
   },
   commerceTrigger: {
-    width: 42,
-    height: 42,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 21,
-    backgroundColor: 'rgba(24,28,34,0.82)',
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    backgroundColor: 'rgba(18,22,29,0.94)',
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.3)',
+    borderColor: 'rgba(255,255,255,0.16)',
+    shadowColor: '#000000',
+    shadowOpacity: 0.35,
+    shadowRadius: 14,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 10,
+  },
+  commerceTriggerActive: {
+    backgroundColor: 'rgba(74,125,255,0.96)',
+    borderColor: 'rgba(255,255,255,0.4)',
   },
   commerceMenu: {
     position: 'absolute',
-    bottom: 52,
-    left: -59,
-    minWidth: 160,
-    padding: 5,
-    borderRadius: 14,
-    backgroundColor: 'rgba(18,21,26,0.96)',
+    bottom: 62,
+    left: '50%',
+    width: 240,
+    marginLeft: -120,
+    paddingVertical: 8,
+    paddingHorizontal: 8,
+    borderRadius: 18,
+    backgroundColor: 'rgba(14,17,22,0.98)',
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.13)',
+    borderColor: 'rgba(255,255,255,0.1)',
     shadowColor: '#000000',
-    shadowOpacity: 0.28,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 8,
+    shadowOpacity: 0.45,
+    shadowRadius: 22,
+    shadowOffset: { width: 0, height: 10 },
+    elevation: 14,
+  },
+  commerceMenuHeader: {
+    color: 'rgba(255,255,255,0.45)',
+    fontSize: 10,
+    fontWeight: '700',
+    letterSpacing: 1,
+    textTransform: 'uppercase',
+    paddingHorizontal: 10,
+    paddingTop: 4,
+    paddingBottom: 8,
   },
   commerceMenuAction: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    minHeight: 42,
+    gap: 12,
+    minHeight: 56,
     paddingHorizontal: 10,
-    borderRadius: 9,
+    borderRadius: 12,
+  },
+  commerceMenuIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  commerceMenuIconPrimary: {
+    backgroundColor: 'rgba(74,125,255,0.16)',
+  },
+  commerceMenuIconAccent: {
+    backgroundColor: 'rgba(46,204,113,0.16)',
+  },
+  commerceMenuLabels: {
+    flex: 1,
   },
   commerceMenuText: {
     color: '#FFFFFF',
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: '600',
+  },
+  commerceMenuSubtext: {
+    color: 'rgba(255,255,255,0.5)',
+    fontSize: 11,
+    marginTop: 1,
+  },
+  commerceMenuDivider: {
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: 'rgba(255,255,255,0.1)',
+    marginHorizontal: 10,
   },
   dotWrapper: { paddingHorizontal: 4, paddingVertical: 6 },
   dot: {

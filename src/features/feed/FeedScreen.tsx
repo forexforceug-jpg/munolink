@@ -60,13 +60,13 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { recommendationService } from '../../services/recommendation.service';
 import { mapItemType } from '../../utils/typeHelpers';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { RootStackParamList } from '../../navigation/RootNavigator';
+import type { RootStackParamList } from '../../navigation/types';
 import { locationService, UserLocation } from '../../services/location.service';
 import { LocationPicker } from './components/LocationPicker';
 import { useIsFocused } from '@react-navigation/native';
 import { StyledAlert } from './components/StyledAlert';
 import { sharePost } from '../../utils/share';
-import { getTabBarHeight } from '../../navigation/TabNavigator';
+import { getTabBarHeight } from '../../navigation/tabBarLayout';
 import { useSidebarSearch } from '../search/useSidebarSearch';
 
 const { height: screenHeight, width: screenWidth } = Dimensions.get('window');
@@ -112,7 +112,7 @@ const TikTokLoadingSkeleton: React.FC<{ label?: string }> = ({ label }) => {
 
 const ItemMediaLoadingSpinner: React.FC = () => {
   return (
-    <View style={styles.itemMediaSpinnerOverlay} pointerEvents="none">
+    <View style={[styles.itemMediaSpinnerOverlay, { pointerEvents: 'none' }]}>
       <ActivityIndicator size="large" color="#FFFFFF" />
     </View>
   );
@@ -422,9 +422,20 @@ export const FeedScreen = ({ navigation, route }: FeedScreenProps) => {
     return activeFeedItems[currentIndex] || null;
   }, [activeFeedItems, currentIndex]);
 
-  const featuredOpportunities = useMemo(() => {
-    return uniqueOpportunities.slice(0, FEATURED_COUNT);
-  }, [uniqueOpportunities]);
+  // Featured rail is sourced independently from the personalized feed:
+  // admin-curated `featured_opportunities` first, then trending by engagement.
+  const { data: featuredOpportunitiesData } = useQuery({
+    queryKey: ['featured-opportunities', feedVersion, data?.length ?? 0],
+    queryFn: () =>
+      feedService.getFeaturedOpportunities(data ?? [], FEATURED_COUNT),
+    enabled: Boolean(data && data.length > 0),
+    staleTime: 60_000,
+  });
+
+  const featuredOpportunities = useMemo(
+    () => featuredOpportunitiesData ?? [],
+    [featuredOpportunitiesData]
+  );
 
   useEffect(() => {
     if (queryError) {
@@ -1386,6 +1397,9 @@ export const FeedScreen = ({ navigation, route }: FeedScreenProps) => {
             opportunity.id
           );
         }
+        // Admin-featured posts may not be part of the personalized feed.
+        // Open the details panel instead of doing nothing.
+        handleShowMorePress(opportunity);
         return;
       }
 
@@ -1398,7 +1412,7 @@ export const FeedScreen = ({ navigation, route }: FeedScreenProps) => {
 
       scrollToIndex(idx);
     },
-    [activeFeedItems, scrollToIndex]
+    [activeFeedItems, scrollToIndex, handleShowMorePress]
   );
 
   const renderDesktopNavArrows = useCallback(() => {
@@ -1711,8 +1725,8 @@ export const FeedScreen = ({ navigation, route }: FeedScreenProps) => {
               style={[
                 styles.actionRailWrapper,
                 styles.actionRailWrapperMobile,
+                { pointerEvents: 'box-none' },
               ]}
-              pointerEvents="box-none"
             >
               <FloatingActionRail
                 key={`rail-${item.id}`}
@@ -2053,8 +2067,10 @@ export const FeedScreen = ({ navigation, route }: FeedScreenProps) => {
                 locations={[0, 0.6, 1]}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 0, y: 1 }}
-                style={styles.desktopFeedHeader}
-                pointerEvents="box-none"
+                style={[
+                  styles.desktopFeedHeader,
+                  { pointerEvents: 'box-none' },
+                ]}
               >
                 {feedTabs}
               </LinearGradient>
@@ -2149,7 +2165,7 @@ export const FeedScreen = ({ navigation, route }: FeedScreenProps) => {
                       onRefresh={handleRefresh}
                       tintColor="#4A7DFF"
                       colors={['#4A7DFF']}
-                      progressBackgroundColor="#1A2A4F"
+                      progressBackgroundColor="#12151C"
                       progressViewOffset={
                         Platform.OS === 'web' ? 0 : insets.top + 100
                       }
@@ -2262,7 +2278,7 @@ const styles = StyleSheet.create({
   },
   flatList: {
     flex: 1,
-    backgroundColor: '#0D0D1A',
+    backgroundColor: '#0B0B0D',
   },
   centered: {
     flex: 1,
@@ -2515,10 +2531,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     zIndex: 30,
-    shadowColor: '#4A7DFF',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.35,
-    shadowRadius: 8,
+    boxShadow: '0px 4px 8px rgba(74, 125, 255, 0.35)',
     elevation: 6,
   },
 });

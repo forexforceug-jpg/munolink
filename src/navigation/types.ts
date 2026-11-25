@@ -30,7 +30,6 @@ export type RootStackParamList = {
   MainTabs: NavigatorScreenParams<MainTabParamList> | undefined;
   Join: undefined;
   SignIn: undefined;
-  ShopProfile: { shopId: string; shopName?: string };
   PrivacyPolicy: undefined;
   ForgotPassword: { email?: string } | undefined;
   TermsOfService: undefined;
@@ -38,13 +37,12 @@ export type RootStackParamList = {
     results: any[];
     query: string;
     initialIndex?: number;
+    initialViewMode?: 'grid' | 'fullscreen';
     intent?: any;
     hasResults?: boolean;
     totalResults?: number;
     recommendationsCount?: number;
   };
-  BusinessRegistration: undefined;
-  BusinessDashboard: undefined;
   Profile: undefined;
   HelpSupport: undefined;
   Inbox: {
@@ -56,9 +54,7 @@ export type RootStackParamList = {
     userId: string;
     userName?: string;
   };
-  Notifications: undefined;
   PayScreen: { checkout?: CheckoutRouteParams } | undefined;
-  Hub: undefined;
 
   UploadCamera: undefined;
   UploadEditor: {

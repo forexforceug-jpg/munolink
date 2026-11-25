@@ -42,7 +42,7 @@ const FeaturedItem = ({ item, onPress }: any) => (
     <Image source={{ uri: item.imageUrl }} style={styles.featuredImage} resizeMode="cover" />
     <View style={styles.featuredOverlay}>
       <Text style={styles.featuredTitle} numberOfLines={1}>{item.title}</Text>
-      <Text style={styles.featuredShop}>{item.shopName}</Text>
+      <Text style={styles.featuredShop}>{item.userFullName}</Text>
       <Text style={styles.featuredPrice}>UGX {item.price?.toLocaleString()}</Text>
     </View>
   </TouchableOpacity>

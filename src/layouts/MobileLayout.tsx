@@ -13,7 +13,7 @@ export function MobileLayout({ children, floatingActions }: Props) {
     <SafeAreaView style={styles.container}>
       <View style={styles.content}>{children}</View>
       {floatingActions && (
-        <View style={styles.floatingActionsContainer} pointerEvents="box-none">
+        <View style={[styles.floatingActionsContainer, { pointerEvents: 'box-none' }]}>
           {floatingActions}
         </View>
       )}

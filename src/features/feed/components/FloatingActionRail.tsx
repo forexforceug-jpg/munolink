@@ -15,17 +15,7 @@ import { Opportunity } from '../../../services/feed.service';
 import { useBreakpoint } from '../../../hooks/useBreakpoint';
 import { sharePost } from '../../../utils/share';
 
-let munoLogo: any = null;
-try {
-  munoLogo = require('../../../assets/muno.png');
-} catch (e) {
-  try {
-    munoLogo = require('../../../../assets/muno.png');
-  } catch (e2) {
-    console.warn('⚠️ muno.png not found - using text fallback');
-    munoLogo = null;
-  }
-}
+const munoLogo: any = require('../../../../assets/muno.png');
 
 type IconName = keyof typeof Ionicons.glyphMap;
 

@@ -221,7 +221,7 @@ export const DirectionsBottomSheet: React.FC<DirectionsBottomSheetProps> = ({
               </View>
             </View>
 
-            <Text style={styles.sectionTitle}>🚗 How to get there</Text>
+            <Text style={styles.sectionTitle}>How to get there</Text>
             <View style={styles.optionsGrid}>
               {transportOptions.map((option) => (
                 <TouchableOpacity
@@ -241,7 +241,7 @@ export const DirectionsBottomSheet: React.FC<DirectionsBottomSheetProps> = ({
               ))}
             </View>
 
-            <Text style={styles.sectionTitle}>🗺️ Open in Maps</Text>
+            <Text style={styles.sectionTitle}>Open in Maps</Text>
             <View style={styles.mapAppsGrid}>
               {mapAppOptions.map((app) => (
                 <TouchableOpacity
@@ -265,7 +265,7 @@ export const DirectionsBottomSheet: React.FC<DirectionsBottomSheetProps> = ({
           </ScrollView>
         ) : (
           <View style={styles.emptyState}>
-            <Text style={styles.emptyIcon}>📍</Text>
+            <Ionicons name="location-outline" size={44} color="#4A7DFF" />
             <Text style={styles.emptyTitle}>No location selected</Text>
             <Text style={styles.emptySubtext}>Select an opportunity to get directions</Text>
           </View>
@@ -301,7 +301,7 @@ export const DirectionsBottomSheet: React.FC<DirectionsBottomSheetProps> = ({
               contentContainerStyle={styles.modalScrollContent}
             >
               <View style={styles.modalHeader}>
-                <Text style={styles.modalTitle}>📍 Directions</Text>
+                <Text style={styles.modalTitle}>Directions</Text>
                 <Text style={styles.modalSubtitle}>
                   Get directions to {displayName}
                 </Text>
@@ -332,7 +332,7 @@ export const DirectionsBottomSheet: React.FC<DirectionsBottomSheetProps> = ({
                 </View>
               </View>
 
-              <Text style={styles.sectionTitle}>🚗 How to get there</Text>
+              <Text style={styles.sectionTitle}>How to get there</Text>
               <View style={styles.optionsGrid}>
                 {transportOptions.map((option) => (
                   <TouchableOpacity
@@ -352,7 +352,7 @@ export const DirectionsBottomSheet: React.FC<DirectionsBottomSheetProps> = ({
                 ))}
               </View>
 
-              <Text style={styles.sectionTitle}>🗺️ Open in Maps</Text>
+              <Text style={styles.sectionTitle}>Open in Maps</Text>
               <View style={styles.mapAppsGrid}>
                 {mapAppOptions.map((app) => (
                   <TouchableOpacity
@@ -376,7 +376,7 @@ export const DirectionsBottomSheet: React.FC<DirectionsBottomSheetProps> = ({
             </ScrollView>
           ) : (
             <View style={styles.emptyState}>
-              <Text style={styles.emptyIcon}>📍</Text>
+              <Ionicons name="location-outline" size={44} color="#4A7DFF" />
               <Text style={styles.emptyTitle}>No location selected</Text>
               <Text style={styles.emptySubtext}>Select an opportunity to get directions</Text>
             </View>
@@ -390,7 +390,7 @@ export const DirectionsBottomSheet: React.FC<DirectionsBottomSheetProps> = ({
 const styles = StyleSheet.create({
   desktopContainer: {
     flex: 1,
-    backgroundColor: '#1A1A2E',
+    backgroundColor: '#0B0B0D',
     paddingHorizontal: 16,
   },
   desktopHeader: {
@@ -424,9 +424,12 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   modalContent: {
-    backgroundColor: '#1A2A4F',
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
+    backgroundColor: '#12151C',
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    borderWidth: 1,
+    borderBottomWidth: 0,
+    borderColor: 'rgba(255,255,255,0.08)',
     height: height * 0.8,
     paddingHorizontal: 20,
     paddingBottom: 20,
@@ -447,7 +450,12 @@ const styles = StyleSheet.create({
     top: 12,
     right: 16,
     zIndex: 10,
-    padding: 4,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(255,255,255,0.06)',
   },
   modalScrollView: {
     flex: 1,
@@ -471,12 +479,12 @@ const styles = StyleSheet.create({
   },
   shopInfoCard: {
     flexDirection: 'row',
-    backgroundColor: 'rgba(255,255,255,0.02)',
-    borderRadius: 12,
+    backgroundColor: 'rgba(255,255,255,0.045)',
+    borderRadius: 16,
     padding: 14,
     marginBottom: 16,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.06)',
+    borderColor: 'rgba(255,255,255,0.07)',
   },
   shopIconContainer: {
     width: 48,
@@ -543,16 +551,16 @@ const styles = StyleSheet.create({
   optionCard: {
     flex: 1,
     minWidth: '45%',
-    backgroundColor: 'rgba(255,255,255,0.02)',
-    borderRadius: 10,
+    backgroundColor: 'rgba(255,255,255,0.045)',
+    borderRadius: 14,
     padding: 12,
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.06)',
+    borderColor: 'rgba(255,255,255,0.07)',
   },
   optionCardSelected: {
-    borderColor: '#4A7DFF',
-    backgroundColor: 'rgba(74,125,255,0.05)',
+    borderColor: 'rgba(74,125,255,0.6)',
+    backgroundColor: 'rgba(74,125,255,0.12)',
   },
   optionIconContainer: {
     width: 40,
@@ -581,12 +589,12 @@ const styles = StyleSheet.create({
   mapAppCard: {
     flex: 1,
     minWidth: '30%',
-    backgroundColor: 'rgba(255,255,255,0.02)',
-    borderRadius: 10,
+    backgroundColor: 'rgba(255,255,255,0.045)',
+    borderRadius: 14,
     padding: 12,
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.06)',
+    borderColor: 'rgba(255,255,255,0.07)',
   },
   mapAppIconContainer: {
     width: 40,

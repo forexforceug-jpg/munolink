@@ -137,14 +137,9 @@ const DEFAULT_CATEGORIES = [
   { key: 'all', label: 'All' },
   { key: 'products', label: 'Products' },
   { key: 'services', label: 'Services' },
-  { key: 'electronics', label: 'Electronics' },
-  { key: 'fashion', label: 'Fashion' },
-  { key: 'food', label: 'Food' },
-  { key: 'art', label: 'Art' },
-  { key: 'vehicles', label: 'Vehicles' },
-  { key: 'property', label: 'Property' },
-  { key: 'jobs', label: 'Jobs' },
+  { key: 'cheap', label: 'Cheap' },
 ];
+
 
 const sortOptions = [
   { key: 'relevance', label: 'Relevance' },
@@ -316,7 +311,7 @@ function buildOpportunityFromPost(
 
 const ItemMediaLoadingSpinner: React.FC = () => {
   return (
-    <View style={styles.itemMediaSpinnerOverlay} pointerEvents="none">
+    <View style={[styles.itemMediaSpinnerOverlay, { pointerEvents: 'none' }]}>
       <ActivityIndicator size="large" color="#FFFFFF" />
     </View>
   );
@@ -572,12 +567,15 @@ const ExploreContent: React.FC<ExploreContentProps> = ({
   const [savedItemsMap, setSavedItemsMap] = useState<Record<string, boolean>>(
     {}
   );
-  const [likedItemsMap, setLikedItemsMap] = useState<Record<string, boolean>>(
+    const [likedItemsMap, setLikedItemsMap] = useState<Record<string, boolean>>(
     {}
   );
   const [likeCountMap, setLikeCountMap] = useState<Record<string, number>>({});
-  const [categories] = useState(DEFAULT_CATEGORIES);
+  const [dynamicCategories, setDynamicCategories] = useState<
+    { key: string; label: string }[]
+  >(DEFAULT_CATEGORIES);
   const [showSearch, setShowSearch] = useState(false);
+
   const [loadingItemsMap, setLoadingItemsMap] = useState<
     Record<string, boolean>
   >({});
@@ -738,10 +736,45 @@ const ExploreContent: React.FC<ExploreContentProps> = ({
         };
       });
 
-      const shuffled = posts.sort(() => Math.random() - 0.5);
+            const shuffled = posts.sort(() => Math.random() - 0.5);
       setItems(shuffled);
       setFilteredItems(shuffled);
+
+      // ✅ Dynamically generate categories from tags
+      if (shuffled.length > 0) {
+        const tagCounts: Record<string, number> = {};
+        const totalUsers = new Set(shuffled.map((item) => item.user_id)).size;
+
+        shuffled.forEach((item) => {
+          if (item.hashtags && Array.isArray(item.hashtags)) {
+            // Count unique tags per user to satisfy ">=30% of users"
+            const uniqueItemTags = Array.from(new Set(item.hashtags));
+            uniqueItemTags.forEach((tag) => {
+              const lowerTag = tag.toLowerCase();
+              tagCounts[lowerTag] = (tagCounts[lowerTag] || 0) + 1;
+            });
+          }
+        });
+
+        const threshold = totalUsers * 0.3;
+        const trendingTags = Object.entries(tagCounts)
+          .filter(([_, count]) => count >= threshold && threshold > 0)
+          .map(([tag]) => ({
+            key: tag,
+            label: tag.charAt(0).toUpperCase() + tag.slice(1),
+          }));
+
+        // Merge with defaults, ensuring "Cheap" is included if tags exist or by logic
+        const merged = [
+          ...DEFAULT_CATEGORIES,
+          ...trendingTags.filter(
+            (t) => !DEFAULT_CATEGORIES.find((d) => d.key === t.key)
+          ),
+        ];
+        setDynamicCategories(merged);
+      }
     } catch (error) {
+
       console.error('❌ Error fetching explore data:', error);
     } finally {
       setIsLoading(false);
@@ -774,13 +807,12 @@ const ExploreContent: React.FC<ExploreContentProps> = ({
   const applyFilters = useCallback(() => {
     let result = [...items];
 
-    if (selectedFilter !== 'all') {
+        if (selectedFilter !== 'all') {
       if (selectedFilter === 'products') {
         result = result.filter(
           (item) =>
             item.detected_intent === 'sell' ||
-            item.detected_category?.toLowerCase().includes('product') ||
-            true
+            item.detected_category?.toLowerCase().includes('product')
         );
       } else if (selectedFilter === 'services') {
         result = result.filter(
@@ -788,7 +820,24 @@ const ExploreContent: React.FC<ExploreContentProps> = ({
             item.detected_intent === 'service' ||
             item.detected_category?.toLowerCase().includes('service')
         );
+      } else if (selectedFilter === 'cheap') {
+        // Logic for "cheap": let's say bottom 25% of prices or tagged #cheap
+        const prices = result
+          .map((i) => i.price)
+          .filter((p): p is number => p !== null && p > 0)
+          .sort((a, b) => a - b);
+        const cheapThreshold =
+          prices.length > 0 ? prices[Math.floor(prices.length * 0.25)] : 0;
+
+        result = result.filter(
+          (item) =>
+            (item.price !== null &&
+              item.price > 0 &&
+              item.price <= cheapThreshold) ||
+            item.hashtags?.some((tag) => tag.toLowerCase() === 'cheap')
+        );
       } else {
+        // Match by category OR hashtag
         result = result.filter(
           (item) =>
             item.category?.toLowerCase().replace(/\s+/g, '_') ===
@@ -796,10 +845,12 @@ const ExploreContent: React.FC<ExploreContentProps> = ({
             item.category?.toLowerCase() === selectedFilter ||
             item.detected_category?.toLowerCase().replace(/\s+/g, '_') ===
               selectedFilter ||
-            item.detected_category?.toLowerCase() === selectedFilter
+            item.detected_category?.toLowerCase() === selectedFilter ||
+            item.hashtags?.some((tag) => tag.toLowerCase() === selectedFilter)
         );
       }
     }
+
 
     if (searchQuery.trim()) {
       const query = searchQuery.toLowerCase().trim();
@@ -1384,15 +1435,16 @@ const ExploreContent: React.FC<ExploreContentProps> = ({
     [handleItemPress]
   );
 
-  const ListHeader = useMemo(() => {
+    const ListHeader = useMemo(() => {
     return (
       <View style={styles.filterContainer}>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.filterContent}
-        >
-          {categories.map((filter) => {
+        <View style={styles.filterRow}>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.filterContent}
+          >
+            {dynamicCategories.map((filter) => {
             const count =
               filter.key === 'all'
                 ? items.length
@@ -1408,6 +1460,25 @@ const ExploreContent: React.FC<ExploreContentProps> = ({
                       i.detected_intent === 'service' ||
                       i.detected_category?.toLowerCase().includes('service')
                   ).length
+                : filter.key === 'cheap'
+                ? items.filter((item) => {
+                    const prices = items
+                      .map((i) => i.price)
+                      .filter((p): p is number => p !== null && p > 0)
+                      .sort((a, b) => a - b);
+                    const cheapThreshold =
+                      prices.length > 0
+                        ? prices[Math.floor(prices.length * 0.25)]
+                        : 0;
+                    return (
+                      (item.price !== null &&
+                        item.price > 0 &&
+                        item.price <= cheapThreshold) ||
+                      item.hashtags?.some(
+                        (tag) => tag.toLowerCase() === 'cheap'
+                      )
+                    );
+                  }).length
                 : items.filter(
                     (i) =>
                       i.category?.toLowerCase().replace(/\s+/g, '_') ===
@@ -1415,7 +1486,10 @@ const ExploreContent: React.FC<ExploreContentProps> = ({
                       i.category?.toLowerCase() === filter.key ||
                       i.detected_category?.toLowerCase().replace(/\s+/g, '_') ===
                         filter.key ||
-                      i.detected_category?.toLowerCase() === filter.key
+                      i.detected_category?.toLowerCase() === filter.key ||
+                      i.hashtags?.some(
+                        (tag) => tag.toLowerCase() === filter.key
+                      )
                   ).length;
             return (
               <FilterChip
@@ -1426,11 +1500,55 @@ const ExploreContent: React.FC<ExploreContentProps> = ({
                 onPress={() => setSelectedFilter(filter.key)}
               />
             );
-          })}
-        </ScrollView>
+            })}
+          </ScrollView>
+          {!isDesktop && (
+            <TouchableOpacity
+              onPress={toggleSearch}
+              style={styles.searchIconButton}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              accessibilityLabel={showSearch ? 'Close search' : 'Search'}
+            >
+              <Ionicons
+                name={showSearch ? 'close' : 'search'}
+                size={20}
+                color="#F3F4F6"
+              />
+            </TouchableOpacity>
+          )}
+        </View>
+        {showSearch && (
+          <View style={styles.searchInputWrapper}>
+            <Ionicons name="search-outline" size={18} color="#A0A5AC" />
+            <TextInput
+              ref={searchInputRef}
+              style={styles.searchInput}
+              placeholder="Search posts..."
+              placeholderTextColor="#8F98A3"
+              value={searchQuery}
+              onChangeText={setSearchQuery}
+              returnKeyType="search"
+            />
+            {searchQuery.length > 0 && (
+              <TouchableOpacity onPress={() => setSearchQuery('')}>
+                <Ionicons name="close-circle" size={18} color="#A0A5AC" />
+              </TouchableOpacity>
+            )}
+          </View>
+        )}
       </View>
     );
-  }, [categories, selectedFilter, items]);
+  }, [
+    dynamicCategories,
+    selectedFilter,
+    items,
+    isDesktop,
+    showSearch,
+    toggleSearch,
+    searchQuery,
+    setSearchQuery,
+  ]);
+
 
   if (isLoading) {
     return (
@@ -1735,57 +1853,6 @@ const ExploreContent: React.FC<ExploreContentProps> = ({
       edges={['top']}
     >
       <StatusBar barStyle="light-content" backgroundColor="#0B0B0D" />
-
-      <View style={[styles.header, isDesktop && styles.headerDesktop]}>
-        <View style={styles.headerLeft}>
-          <Text style={styles.headerTitle}>Explore</Text>
-          {!isDesktop && (
-            <TouchableOpacity
-              onPress={toggleSearch}
-              style={styles.searchIconButton}
-            >
-              <Ionicons
-                name={showSearch ? 'close' : 'search'}
-                size={22}
-                color="#FFFFFF"
-              />
-            </TouchableOpacity>
-          )}
-        </View>
-        <TouchableOpacity
-          style={styles.sortButtonHeader}
-          onPress={() => setShowSortModal(true)}
-        >
-          <Ionicons name="options-outline" size={24} color="#C4CBD3" />
-        </TouchableOpacity>
-      </View>
-
-      {showSearch && (
-        <View
-          style={[
-            styles.searchContainer,
-            isDesktop && styles.searchContainerDesktop,
-          ]}
-        >
-          <View style={styles.searchInputWrapper}>
-            <Ionicons name="search-outline" size={20} color="#A0A5AC" />
-            <TextInput
-              ref={searchInputRef}
-              style={styles.searchInput}
-              placeholder="Search posts..."
-              placeholderTextColor="#8F98A3"
-              value={searchQuery}
-              onChangeText={setSearchQuery}
-              returnKeyType="search"
-            />
-            {searchQuery.length > 0 && (
-              <TouchableOpacity onPress={() => setSearchQuery('')}>
-                <Ionicons name="close-circle" size={20} color="#A0A5AC" />
-              </TouchableOpacity>
-            )}
-          </View>
-        </View>
-      )}
 
       <FlatList
         ref={gridListRef}
@@ -2191,7 +2258,14 @@ const styles = StyleSheet.create({
   headerDesktop: { paddingHorizontal: 0, paddingTop: 0, paddingBottom: 12 },
   headerLeft: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   headerTitle: { fontSize: 24, fontWeight: '600', color: '#F3F4F6' },
-  searchIconButton: { padding: 4 },
+  searchIconButton: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(255,255,255,0.06)',
+  },
   sortButtonHeader: {
     padding: 8,
     borderRadius: 12,
@@ -2213,61 +2287,62 @@ const styles = StyleSheet.create({
   },
   searchContainerDesktop: { paddingHorizontal: 0 },
   searchInputWrapper: {
-    flex: 1,
+    alignSelf: 'stretch',
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(255,255,255,0.045)',
+    backgroundColor: 'rgba(255,255,255,0.06)',
     borderRadius: 12,
     paddingHorizontal: 12,
-    paddingVertical: 8,
+    paddingVertical: 6,
     gap: 8,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.08)',
-    minHeight: 44,
+    marginTop: 8,
+    minHeight: 38,
   },
   searchInput: { flex: 1, color: '#FFFFFF', fontSize: 14, padding: 0 },
 
   filterContainer: {
     backgroundColor: '#0B0B0D',
-    paddingVertical: 8,
-    paddingHorizontal: 4,
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255,255,255,0.05)',
-    minHeight: 48,
-    maxHeight: 56,
+    paddingTop: 6,
+    paddingBottom: 8,
+    paddingHorizontal: 8,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: 'rgba(255,255,255,0.06)',
+  },
+  filterRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
   },
   filterContent: {
-    paddingHorizontal: 12,
-    gap: 8,
+    paddingHorizontal: 4,
+    gap: 6,
     alignItems: 'center',
   },
   filterChip: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 14,
-    paddingVertical: 6,
-    borderRadius: 16,
-    backgroundColor: 'rgba(255,255,255,0.06)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.08)',
-    gap: 4,
-    minHeight: 32,
+    justifyContent: 'center',
+    paddingHorizontal: 12,
+    height: 30,
+    borderRadius: 15,
+    backgroundColor: 'transparent',
+    gap: 5,
   },
   filterChipActive: {
     backgroundColor: 'rgba(255,255,255,0.12)',
-    borderColor: 'rgba(255,255,255,0.2)',
   },
-  filterChipText: { color: '#A0A5AC', fontSize: 12, fontWeight: '500' },
+  filterChipText: { color: '#8F98A3', fontSize: 12, fontWeight: '600' },
   filterChipTextActive: { color: '#F3F4F6' },
   filterChipBadge: {
-    backgroundColor: '#667A92',
-    borderRadius: 8,
+    backgroundColor: 'rgba(255,255,255,0.16)',
+    borderRadius: 7,
     paddingHorizontal: 4,
-    paddingVertical: 1,
-    minWidth: 16,
+    minWidth: 15,
+    height: 15,
+    justifyContent: 'center',
     alignItems: 'center',
   },
-  filterChipBadgeText: { color: '#FFFFFF', fontSize: 8, fontWeight: 'bold' },
+  filterChipBadgeText: { color: '#F3F4F6', fontSize: 8, fontWeight: '700' },
 
   gridContainer: { padding: 4, paddingBottom: 20 },
   gridCard: {
@@ -2449,10 +2524,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     zIndex: 30,
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.25,
-    shadowRadius: 8,
+    boxShadow: '0px 4px 8px rgba(0, 0, 0, 0.25)',
     elevation: 6,
   },
 });

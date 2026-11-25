@@ -28,6 +28,11 @@ function handleUrl(url: string | null) {
   try {
     const parsed = Linking.parse(url);
     const path = (parsed.path || '').replace(/^\/+/, '');
+
+    // Root URLs (e.g. http://localhost:8082/) are the normal app entry,
+    // not an unhandled deep link.
+    if (!path) return;
+
     const segments = path.split('/').filter(Boolean);
 
     // Match /s/<id> or /post/<id>

@@ -590,7 +590,7 @@ export const ReviewsBottomSheet: React.FC<ReviewsBottomSheetProps> = ({
 const styles = StyleSheet.create({
   desktopContainer: {
     flex: 1,
-    backgroundColor: '#1A1A2E',
+    backgroundColor: '#0B0B0D',
     paddingHorizontal: 12,
   },
   desktopHeader: {
@@ -630,9 +630,12 @@ const styles = StyleSheet.create({
     maxHeight: '100%',
   },
   modalContent: {
-    backgroundColor: '#1A2A4F',
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
+    backgroundColor: '#12151C',
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    borderWidth: 1,
+    borderBottomWidth: 0,
+    borderColor: 'rgba(255,255,255,0.08)',
     // ✅ was `height * 0.85` — now lets the KAV parent decide the height
     maxHeight: '100%',
     paddingHorizontal: 16,
@@ -653,7 +656,12 @@ const styles = StyleSheet.create({
     top: 12,
     right: 16,
     zIndex: 10,
-    padding: 4,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(255,255,255,0.06)',
   },
   modalHeader: {
     paddingVertical: 8,
@@ -743,10 +751,12 @@ const styles = StyleSheet.create({
     paddingBottom: 8,
   },
   commentCard: {
-    backgroundColor: 'rgba(255,255,255,0.02)',
-    borderRadius: 12,
+    backgroundColor: 'rgba(255,255,255,0.04)',
+    borderRadius: 14,
     padding: 12,
     marginBottom: 8,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.06)',
   },
   replyCard: {
     backgroundColor: 'rgba(255,255,255,0.01)',
@@ -840,9 +850,9 @@ const styles = StyleSheet.create({
 
   commentInputContainer: {
     paddingTop: 8,
-    borderTopWidth: 1,
-    borderTopColor: 'rgba(255,255,255,0.05)',
-    backgroundColor: '#1A2A4F',
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: 'rgba(255,255,255,0.08)',
+    backgroundColor: '#12151C',
   },
   replyBanner: {
     flexDirection: 'row',
@@ -867,8 +877,8 @@ const styles = StyleSheet.create({
   },
   commentInput: {
     flex: 1,
-    backgroundColor: 'rgba(255,255,255,0.05)',
-    borderRadius: 20,
+    backgroundColor: 'rgba(255,255,255,0.06)',
+    borderRadius: 18,
     paddingHorizontal: 14,
     paddingVertical: 8,
     color: '#FFFFFF',

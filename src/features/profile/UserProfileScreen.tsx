@@ -354,7 +354,7 @@ function buildOpportunityFromPost(
 
 const ItemMediaLoadingSpinner: React.FC = () => {
   return (
-    <View style={styles.itemMediaSpinnerOverlay} pointerEvents="none">
+    <View style={[styles.itemMediaSpinnerOverlay, { pointerEvents: 'none' }]}>
       <ActivityIndicator size="large" color="#FFFFFF" />
     </View>
   );
@@ -1472,7 +1472,7 @@ const UserProfileContent: React.FC<UserProfileContentProps> = ({
         ]}
         edges={['top']}
       >
-        <StatusBar barStyle="light-content" backgroundColor="#0D0D1A" />
+        <StatusBar barStyle="light-content" backgroundColor="#0B0B0D" />
         <ActivityIndicator size="large" color="#4A7DFF" />
         <Text style={styles.loadingText}>Loading profile...</Text>
       </SafeAreaView>
@@ -1508,7 +1508,7 @@ const UserProfileContent: React.FC<UserProfileContentProps> = ({
 
     return (
       <View style={styles.fullscreenContainer}>
-        <StatusBar barStyle="light-content" backgroundColor="#0D0D1A" />
+        <StatusBar barStyle="light-content" backgroundColor="#0B0B0D" />
 
         <TouchableOpacity
           style={styles.fullscreenBackButton}
@@ -1750,7 +1750,7 @@ const UserProfileContent: React.FC<UserProfileContentProps> = ({
       style={[styles.container, isDesktop && styles.desktopContainer]}
       edges={['top']}
     >
-      <StatusBar barStyle="light-content" backgroundColor="#0D0D1A" />
+      <StatusBar barStyle="light-content" backgroundColor="#0B0B0D" />
 
       <View style={styles.header}>
         <TouchableOpacity
@@ -2088,7 +2088,7 @@ export const UserProfileScreen = ({
   const isGrid = viewMode === 'grid';
 
   return (
-    <GestureHandlerRootView style={{ flex: 1, backgroundColor: '#0D0D1A' }}>
+    <GestureHandlerRootView style={{ flex: 1, backgroundColor: '#0B0B0D' }}>
       <BottomSheetModalProvider>
         <ResponsiveLayout
           currentRoute="UserProfile"
@@ -2194,7 +2194,7 @@ export const UserProfileScreen = ({
 // STYLES
 // ============================================================
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#0D0D1A' },
+  container: { flex: 1, backgroundColor: '#0B0B0D' },
   desktopContainer: { padding: 24 },
   centered: { flex: 1, justifyContent: 'center', alignItems: 'center' },
   loadingText: { color: '#8A8AAE', fontSize: 14, marginTop: 12 },
@@ -2225,13 +2225,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 16,
-    paddingTop: 12,
-    paddingBottom: 12,
-    backgroundColor: '#0D0D1A',
+    paddingTop: 8,
+    paddingBottom: 8,
+    backgroundColor: '#0B0B0D',
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: 'rgba(255,255,255,0.06)',
   },
   headerTitle: {
-    color: '#FFFFFF',
-    fontSize: 18,
+    color: '#F3F4F6',
+    fontSize: 16,
     fontWeight: '600',
     flex: 1,
     textAlign: 'center',
@@ -2253,8 +2255,10 @@ const styles = StyleSheet.create({
   },
   profileImageContainer: {
     padding: 3,
-    backgroundColor: '#0D0D1A',
+    backgroundColor: '#0B0B0D',
     borderRadius: 50,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.12)',
   },
   profileImage: {
     width: 70,
@@ -2269,29 +2273,31 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   followButton: {
+    height: 38,
     paddingHorizontal: 20,
-    paddingVertical: 8,
+    justifyContent: 'center',
     backgroundColor: '#4A7DFF',
-    borderRadius: 20,
+    borderRadius: 12,
   },
-  followingButton: { backgroundColor: 'rgba(255,255,255,0.1)' },
+  followingButton: { backgroundColor: 'rgba(255,255,255,0.08)' },
   followButtonText: { color: '#FFFFFF', fontSize: 13, fontWeight: '600' },
-  followingButtonText: { color: '#8A8AAE' },
+  followingButtonText: { color: '#C4CBD3' },
   inboxButton: {
     width: 38,
     height: 38,
-    borderRadius: 19,
-    backgroundColor: 'rgba(74,125,255,0.1)',
+    borderRadius: 12,
+    backgroundColor: 'rgba(255,255,255,0.06)',
     justifyContent: 'center',
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: 'rgba(74,125,255,0.2)',
+    borderColor: 'rgba(255,255,255,0.1)',
   },
   editProfileButton: {
+    height: 38,
     paddingHorizontal: 16,
-    paddingVertical: 8,
-    backgroundColor: 'rgba(255,255,255,0.05)',
-    borderRadius: 20,
+    justifyContent: 'center',
+    backgroundColor: 'rgba(255,255,255,0.06)',
+    borderRadius: 12,
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.1)',
   },
@@ -2300,8 +2306,17 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '500',
   },
-  userInfo: { paddingHorizontal: 16, marginTop: 10 },
-  userName: { color: '#FFFFFF', fontSize: 18, fontWeight: 'bold' },
+  userInfo: {
+    marginHorizontal: 16,
+    marginTop: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    borderRadius: 16,
+    backgroundColor: 'rgba(255,255,255,0.045)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.07)',
+  },
+  userName: { color: '#F3F4F6', fontSize: 18, fontWeight: '700' },
   userBio: {
     color: '#8A8AAE',
     fontSize: 14,
@@ -2320,12 +2335,13 @@ const styles = StyleSheet.create({
     justifyContent: 'space-around',
     paddingVertical: 16,
     paddingHorizontal: 16,
-    borderTopWidth: 1,
-    borderTopColor: 'rgba(255,255,255,0.05)',
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255,255,255,0.05)',
+    marginHorizontal: 16,
     marginTop: 12,
     marginBottom: 8,
+    borderRadius: 16,
+    backgroundColor: 'rgba(255,255,255,0.045)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.07)',
   },
   statItem: { alignItems: 'center' },
   statNumber: { color: '#FFFFFF', fontSize: 18, fontWeight: 'bold' },
@@ -2481,7 +2497,7 @@ const styles = StyleSheet.create({
   },
   containerWeb: {
     flex: 1,
-    backgroundColor: '#0D0D1A',
+    backgroundColor: '#0B0B0D',
     height: '100dvh' as any,
     maxHeight: '100dvh' as any,
     overflow: 'hidden',

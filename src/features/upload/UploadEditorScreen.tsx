@@ -91,9 +91,17 @@ export const UploadEditorScreen = ({ navigation, route }: any) => {
 
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
-  const [price, setPrice] = useState('');
+    const [price, setPrice] = useState('');
   const [postType, setPostType] = useState<PostType>('fixed');
   const [saving, setSaving] = useState(false);
+
+  // Parse hashtags from description for the UI or logic if needed
+  const hashtags = useMemo(() => {
+    const found = description.match(/#[a-z0-9_]+/gi);
+    if (!found) return [];
+    return Array.from(new Set(found.map((tag) => tag.slice(1).toLowerCase())));
+  }, [description]);
+
 
   const uploadedImagesRef = useRef<string[] | null>(null);
   const uploadedCoverRef = useRef<string | null>(null);
@@ -299,7 +307,7 @@ export const UploadEditorScreen = ({ navigation, route }: any) => {
       // ==========================================================
       // 5. Insert payload
       // ==========================================================
-      const insertData: any = {
+            const insertData: any = {
         name: title.trim(),
         description: description.trim() || null,
         category: 'Uncategorized',
@@ -309,7 +317,9 @@ export const UploadEditorScreen = ({ navigation, route }: any) => {
         specifications,
         is_active: true,
         user_id: user.id,
+        tags: hashtags.length > 0 ? hashtags : null,
       };
+
 
       if (editResult.type === 'video' && videoUrl) {
         insertData.video = videoUrl;
@@ -434,11 +444,11 @@ export const UploadEditorScreen = ({ navigation, route }: any) => {
           />
         </View>
 
-        <View style={styles.section}>
+                <View style={styles.section}>
           <Text style={styles.sectionLabel}>Description</Text>
           <TextInput
             style={[styles.input, styles.textArea]}
-            placeholder="Add a description (optional)"
+            placeholder="Add a description with #hashtags (e.g. #sale #new)"
             placeholderTextColor="#8A8AAE"
             value={description}
             onChangeText={setDescription}
@@ -446,8 +456,18 @@ export const UploadEditorScreen = ({ navigation, route }: any) => {
             numberOfLines={4}
             maxLength={500}
           />
-          <Text style={styles.helperText}>{description.length} / 500</Text>
+          <View style={styles.descriptionFooter}>
+            <View style={styles.tagPreview}>
+              {hashtags.map((tag) => (
+                <View key={tag} style={styles.tagChip}>
+                  <Text style={styles.tagChipText}>#{tag}</Text>
+                </View>
+              ))}
+            </View>
+            <Text style={styles.helperText}>{description.length} / 500</Text>
+          </View>
         </View>
+
 
         <View style={styles.section}>
           <Text style={styles.sectionLabel}>Post Type</Text>
@@ -655,13 +675,39 @@ const styles = StyleSheet.create({
     textAlignVertical: 'top',
     paddingTop: 12,
   },
-  helperText: {
+    helperText: {
     color: '#6A7A9E',
     fontSize: 11,
-    marginTop: 6,
     alignSelf: 'flex-end',
   },
+  descriptionFooter: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    marginTop: 6,
+  },
+  tagPreview: {
+    flex: 1,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 4,
+    marginRight: 8,
+  },
+  tagChip: {
+    backgroundColor: 'rgba(74, 125, 255, 0.1)',
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 4,
+    borderWidth: 1,
+    borderColor: 'rgba(74, 125, 255, 0.2)',
+  },
+  tagChipText: {
+    color: '#4A7DFF',
+    fontSize: 10,
+    fontWeight: '600',
+  },
   priceChipRow: { flexDirection: 'row', gap: 6 },
+
   priceChip: {
     flex: 1,
     flexDirection: 'row',

@@ -1318,10 +1318,7 @@ const styles = StyleSheet.create({
     right: 0,
     zIndex: 20,
     elevation: 5,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.4,
-    shadowRadius: 12,
+    boxShadow: '0px 4px 12px rgba(0, 0, 0, 0.4)',
   },
   suggestionItem: {
     flexDirection: 'row',

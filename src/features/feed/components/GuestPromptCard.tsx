@@ -120,10 +120,7 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     overflow: 'hidden',
     backgroundColor: 'transparent',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.5,
-    shadowRadius: 20,
+    boxShadow: '0px 8px 20px rgba(0, 0, 0, 0.5)',
     elevation: 20,
   },
   gradient: {

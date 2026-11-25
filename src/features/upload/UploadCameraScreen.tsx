@@ -546,7 +546,7 @@ const ToolRail: React.FC<{
   ];
 
   return (
-    <View style={styles.toolRail} pointerEvents="box-none">
+    <View style={[styles.toolRail, { pointerEvents: 'box-none' }]}>
       {tools.map((t) => {
         const isActive = activeTool === t.key;
         return (
@@ -1237,12 +1237,12 @@ export const UploadCameraScreen = ({ navigation }: any) => {
         Animated.timing(trashPulse, {
           toValue: 1,
           duration: 120,
-          useNativeDriver: true,
+          useNativeDriver: Platform.OS !== 'web',
         }),
         Animated.timing(trashPulse, {
           toValue: 0,
           duration: 120,
-          useNativeDriver: true,
+          useNativeDriver: Platform.OS !== 'web',
         }),
       ]).start();
       try {
@@ -1816,8 +1816,8 @@ export const UploadCameraScreen = ({ navigation }: any) => {
                 style={[
                   StyleSheet.absoluteFill,
                   { backgroundColor: activeFilterObj.overlay },
+                  { pointerEvents: 'none' },
                 ]}
-                pointerEvents="none"
               />
             )}
 
@@ -1884,8 +1884,8 @@ export const UploadCameraScreen = ({ navigation }: any) => {
                   ],
                   opacity: selectedOverlay.opacity,
                 },
+                { pointerEvents: 'box-none' },
               ]}
-              pointerEvents="box-none"
             >
               <TextInput
                 ref={textInputRef}
@@ -1940,8 +1940,11 @@ export const UploadCameraScreen = ({ navigation }: any) => {
         {/* Trash zone */}
         {isDraggingOverlay && (
           <View
-            style={[styles.trashZone, { paddingTop: insets.top + 8 }]}
-            pointerEvents="none"
+            style={[
+              styles.trashZone,
+              { paddingTop: insets.top + 8 },
+              { pointerEvents: 'none' },
+            ]}
           >
             <Animated.View
               style={[
@@ -2005,8 +2008,8 @@ export const UploadCameraScreen = ({ navigation }: any) => {
             style={[
               styles.toolRailWrapper,
               { top: insets.top + 80, bottom: insets.bottom + 100 },
+              { pointerEvents: 'box-none' },
             ]}
-            pointerEvents="box-none"
           >
             <ToolRail
               activeTool={activeTool}
@@ -2245,7 +2248,7 @@ export const UploadCameraScreen = ({ navigation }: any) => {
       </LinearGradient>
 
       {isCapturing && (
-        <View style={styles.captureOverlay} pointerEvents="none">
+        <View style={[styles.captureOverlay, { pointerEvents: 'none' }]}>
           <ActivityIndicator size="large" color="#FFFFFF" />
         </View>
       )}

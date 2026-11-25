@@ -40,6 +40,17 @@ export interface Post {
   specifications?: any;
 }
 
+export interface FeaturedOpportunityRow {
+  id: string;
+  item_id: string;
+  item_type: 'product' | 'service' | string;
+  priority: number | null;
+  custom_label: string | null;
+  badge_style: string | null;
+  end_date: string | null;
+  created_at?: string;
+}
+
 export interface Opportunity {
   id: string;
   title: string;
@@ -104,6 +115,47 @@ export function calculateDistance(
 // ============================================================
 function isSpecificationsObject(specs: unknown): specs is Record<string, unknown> {
   return !!specs && typeof specs === 'object' && !Array.isArray(specs);
+}
+
+// ============================================================
+// TRENDING FALLBACK
+// Ranks posts by real engagement so the featured rail is
+// independent from the personalized feed ordering.
+// ============================================================
+export function getTrendingOpportunities(
+  opportunities: Opportunity[],
+  limit: number
+): Opportunity[] {
+  const engagementScore = (opp: Opportunity): number => {
+    const freshDays = opp.createdAt
+      ? Math.max(
+          0,
+          (Date.now() - new Date(opp.createdAt).getTime()) /
+            (1000 * 60 * 60 * 24)
+        )
+      : 30;
+    const freshness = Math.max(0, 30 - freshDays) / 30;
+
+    return (
+      (opp.viewCount || 0) * 0.1 +
+      (opp.likeCount || 0) * 3 +
+      (opp.commentCount || 0) * 4 +
+      (opp.shareCount || 0) * 5 +
+      (opp.saveCount || 0) * 6 +
+      freshness * 10
+    );
+  };
+
+  return [...opportunities]
+    .sort((a, b) => {
+      const diff = engagementScore(b) - engagementScore(a);
+      if (Math.abs(diff) > 0.001) return diff;
+      return (
+        new Date(b.createdAt || 0).getTime() -
+        new Date(a.createdAt || 0).getTime()
+      );
+    })
+    .slice(0, limit);
 }
 
 // ============================================================
@@ -494,6 +546,71 @@ export const feedService = {
       console.error('❌ Error checking save status:', error);
       return false;
     }
+  },
+
+  /**
+   * Get the admin-curated featured rows.
+   * Rows are ordered by priority (lowest first) and expired rows are dropped.
+   */
+  getFeaturedOpportunityRows: async (): Promise<FeaturedOpportunityRow[]> => {
+    try {
+      const { data, error } = await backendData
+        .from('featured_opportunities')
+        .select('*')
+        .order('priority', { ascending: true })
+        .limit(100);
+
+      if (error) {
+        if (__DEV__) {
+          console.warn('⚠️ Featured opportunities unavailable:', error.message);
+        }
+        return [];
+      }
+
+      const now = Date.now();
+      return ((data || []) as FeaturedOpportunityRow[]).filter((row) => {
+        if (!row.end_date) return true;
+        const endTime = new Date(row.end_date).getTime();
+        return Number.isNaN(endTime) || endTime > now;
+      });
+    } catch (error) {
+      if (__DEV__) {
+        console.warn('⚠️ Error fetching featured opportunities:', error);
+      }
+      return [];
+    }
+  },
+
+  /**
+   * Featured rail is sourced separately from the feed:
+   * 1. Admin selections from `featured_opportunities` (priority ordered).
+   * 2. Trending posts by real engagement when nothing is curated.
+   * The personalized/location feed ordering is never used here.
+   */
+  getFeaturedOpportunities: async (
+    opportunities: Opportunity[],
+    limit = 14
+  ): Promise<Opportunity[]> => {
+    if (!opportunities.length) return [];
+
+    const rows = await feedService.getFeaturedOpportunityRows();
+    const byId = new Map(opportunities.map((opp) => [opp.id, opp]));
+
+    const curated: Opportunity[] = [];
+    for (const row of rows) {
+      if (row.item_type && row.item_type !== 'product') continue;
+      const opp = byId.get(row.item_id);
+      if (opp && !curated.some((item) => item.id === opp.id)) {
+        curated.push(opp);
+      }
+      if (curated.length >= limit) break;
+    }
+
+    if (curated.length > 0) {
+      return curated;
+    }
+
+    return getTrendingOpportunities(opportunities, limit);
   },
 
   /**

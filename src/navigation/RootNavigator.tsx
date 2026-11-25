@@ -88,12 +88,6 @@ export const RootNavigator = () => {
         }}
       />
 
-      {/* Placeholders */}
-      <Stack.Screen
-        name="Notifications"
-        component={() => null}
-        options={{ headerShown: false }}
-      />
     </Stack.Navigator>
   );
 };

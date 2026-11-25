@@ -136,7 +136,7 @@ export function Sidebar({
           accessibilityRole="button"
           accessibilityLabel="Search"
         >
-          <View style={styles.searchFieldContent} pointerEvents="none">
+          <View style={[styles.searchFieldContent, { pointerEvents: 'none' }]}>
             <Ionicons name="search-outline" size={18} color="#A0A1A5" />
             <Text style={styles.searchFieldPlaceholder}>Search</Text>
           </View>
