@@ -15,6 +15,14 @@ import { navigationRef } from '../navigation/navigationRef';
  *
  * Anything else is ignored.
  */
+function queryParam(
+  params: Record<string, string | string[] | undefined>,
+  key: string
+): string | undefined {
+  const value = params[key];
+  return Array.isArray(value) ? value[0] : value;
+}
+
 function handleUrl(url: string | null) {
   if (!url) return;
 
@@ -27,6 +35,31 @@ function handleUrl(url: string | null) {
 
   try {
     const parsed = Linking.parse(url);
+    const queryParams = parsed.queryParams || {};
+
+    // Flutterwave checkout returns to the app with `tx_ref` (and a
+    // status). Route straight to the Pay tab so it can verify the
+    // reference and refresh the wallet/transactions.
+    const txRef = queryParam(queryParams, 'tx_ref');
+    if (txRef) {
+      navigationRef.navigate('MainTabs', {
+        screen: 'Pay',
+        params: {
+          flutterwaveReference: txRef,
+          flutterwaveStatus: queryParam(queryParams, 'status'),
+        },
+      } as any);
+
+      if (Platform.OS === 'web' && typeof window !== 'undefined') {
+        try {
+          window.history.replaceState({}, '', window.location.pathname);
+        } catch {
+          /* noop */
+        }
+      }
+      return;
+    }
+
     const path = (parsed.path || '').replace(/^\/+/, '');
 
     // Root URLs (e.g. http://localhost:8082/) are the normal app entry,

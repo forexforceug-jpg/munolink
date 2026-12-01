@@ -13,7 +13,6 @@ import {
   TextInput,
   Alert,
   Modal,
-  ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
   Image,
@@ -33,6 +32,7 @@ import { backendData } from '../../lib/backendData';
 import { paymentsApi } from '../../lib/payments';
 import { useSidebarSearch } from '../search/useSidebarSearch';
 import { useIsFocused } from '@react-navigation/native';
+import { ListSkeleton } from '../../components/LoadingSkeleton';
 
 const { width, height } = Dimensions.get('window');
 
@@ -87,7 +87,7 @@ interface Conversation {
   avatar?: string;          // single letter fallback
   avatarUrl?: string | null; // real avatar URL from users.avatar_url
   isVerified?: boolean;
-  type?: 'chat' | 'ai';
+  type?: 'chat' | 'ai' | 'announcement';
 }
 
 // ============================================================
@@ -565,6 +565,7 @@ const InboxContent = ({ navigation, route, isDesktop = false }: any) => {
   const [showSearch, setShowSearch] = useState(false);
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [messages, setMessages] = useState<any[]>([]);
+  const [announcements, setAnnouncements] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [filteredConversations, setFilteredConversations] = useState<Conversation[]>([]);
 
@@ -654,6 +655,20 @@ const InboxContent = ({ navigation, route, isDesktop = false }: any) => {
         return;
       }
 
+      let updates: any[] = [];
+      try {
+        const { data: notificationData } = await backendData
+          .from('notifications')
+          .select('*')
+          .eq('user_id', user.id)
+          .order('created_at', { ascending: false })
+          .limit(30);
+        updates = Array.isArray(notificationData) ? notificationData : [];
+        if (isMounted.current) setAnnouncements(updates);
+      } catch (notificationError) {
+        console.warn('Failed to load announcements:', notificationError);
+      }
+
       let convos: Conversation[] = [];
 
       if (allMessages && allMessages.length > 0) {
@@ -722,6 +737,26 @@ const InboxContent = ({ navigation, route, isDesktop = false }: any) => {
         const timeB = b.time === 'Just now' ? Date.now() : 0;
         return timeB - timeA;
       });
+
+      const unreadUpdates = updates.filter((item) => !item.read).length;
+      convos = [
+        {
+          id: 'munolink-updates',
+          name: 'Munolink Updates',
+          lastMessage:
+            updates[0]?.title ||
+            updates[0]?.body ||
+            'Official announcements and account updates',
+          time: formatTime(updates[0]?.created_at),
+          unread: unreadUpdates,
+          online: false,
+          avatar: 'M',
+          avatarUrl: null,
+          type: 'announcement',
+          isVerified: true,
+        },
+        ...convos,
+      ];
 
       if (isMounted.current) {
         setConversations(convos);
@@ -1388,6 +1423,54 @@ const InboxContent = ({ navigation, route, isDesktop = false }: any) => {
   const handleConversationPress = (conversation: Conversation) => {
     setSelectedConversation(conversation);
     setShowChat(true);
+
+    if (conversation.type === 'announcement') {
+      const officialMessages =
+        announcements.length > 0
+          ? [...announcements].reverse().map((item) => ({
+              id: `notification-${item.id}`,
+              sender_id: 'munolink-updates',
+              receiver_id: user?.id,
+              text:
+                item.title && item.body && item.title !== item.body
+                  ? `${item.title}\n\n${item.body}`
+                  : item.body || item.title || 'Munolink update',
+              is_read: true,
+              created_at: item.created_at,
+            }))
+          : [
+              {
+                id: 'munolink-welcome',
+                sender_id: 'munolink-updates',
+                receiver_id: user?.id,
+                text: 'Welcome to Munolink. Official announcements, payment updates, and account notices will appear here.',
+                is_read: true,
+                created_at: new Date().toISOString(),
+              },
+            ];
+      setMessages(officialMessages);
+      setPartnerProfile({ name: 'Munolink Updates', avatarUrl: null });
+      const clearUnread = (current: Conversation[]) =>
+        current.map((item) =>
+          item.id === conversation.id ? { ...item, unread: 0 } : item,
+        );
+      setConversations(clearUnread);
+      setFilteredConversations(clearUnread);
+      if (user?.id && announcements.some((item) => !item.read)) {
+        backendData
+          .from('notifications')
+          .update({ read: true })
+          .eq('user_id', user.id)
+          .eq('read', false)
+          .then(() => {
+            setAnnouncements((current) =>
+              current.map((item) => ({ ...item, read: true })),
+            );
+          });
+      }
+      return;
+    }
+
     if (conversation.id) {
       loadMessages(conversation.id);
     }
@@ -1590,7 +1673,12 @@ const InboxContent = ({ navigation, route, isDesktop = false }: any) => {
   }, [loadConversations, loadMyProfile]);
 
   useEffect(() => {
-    if (selectedConversation && selectedConversation.id && isMounted.current) {
+    if (
+      selectedConversation &&
+      selectedConversation.id &&
+      selectedConversation.type !== 'announcement' &&
+      isMounted.current
+    ) {
       loadMessages(selectedConversation.id);
     }
   }, [selectedConversation, loadMessages]);
@@ -1685,7 +1773,11 @@ const InboxContent = ({ navigation, route, isDesktop = false }: any) => {
               <Text style={styles.chatHeaderTitle}>
                 {partnerProfile?.name || selectedConversation.name}
               </Text>
-              <Text style={styles.chatHeaderStatus}>Online</Text>
+              <Text style={styles.chatHeaderStatus}>
+                {selectedConversation.type === 'announcement'
+                  ? 'Official announcements'
+                  : 'Online'}
+              </Text>
             </View>
             <TouchableOpacity style={styles.chatHeaderIcon}>
               <Ionicons name="ellipsis-vertical" size={20} color="#AAB4C0" />
@@ -1735,6 +1827,7 @@ const InboxContent = ({ navigation, route, isDesktop = false }: any) => {
 
           {/* ✅ Bottom safe-area padding added here so the Pay Now / Request
               buttons clear the system gesture bar / home indicator. */}
+          {selectedConversation.type !== 'announcement' && (
           <View
             style={[
               styles.chatInputContainer,
@@ -1816,6 +1909,7 @@ const InboxContent = ({ navigation, route, isDesktop = false }: any) => {
               </TouchableOpacity>
             </View>
           </View>
+          )}
         </View>
       </KeyboardAvoidingView>
     );
@@ -2038,10 +2132,7 @@ const InboxContent = ({ navigation, route, isDesktop = false }: any) => {
             </ScrollView>
 
             {loading ? (
-              <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
-                <ActivityIndicator size="large" color="#D6DCE3" />
-                <Text style={{ color: '#A0A5AC', marginTop: 10 }}>Loading conversations...</Text>
-              </View>
+              <ListSkeleton count={7} lines={1} />
             ) : (
               <FlatList
                 data={filteredConversations}
@@ -2192,10 +2283,7 @@ const InboxContent = ({ navigation, route, isDesktop = false }: any) => {
         </ScrollView>
 
         {loading ? (
-          <View style={{ paddingVertical: 40, alignItems: 'center' }}>
-            <ActivityIndicator size="large" color="#D6DCE3" />
-            <Text style={{ color: '#A0A5AC', marginTop: 10 }}>Loading conversations...</Text>
-          </View>
+          <ListSkeleton count={7} lines={1} />
         ) : filteredConversations.length === 0 ? (
           <View style={styles.emptyState}>
             <Ionicons

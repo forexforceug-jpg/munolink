@@ -17,7 +17,6 @@ import {
   Dimensions,
   StatusBar,
   Platform,
-  ActivityIndicator,
   RefreshControl,
   FlatList,
   ViewToken,
@@ -40,6 +39,11 @@ import * as Haptics from 'expo-haptics';
 import { Opportunity, calculateDistance } from '../../services/feed.service';
 import { locationService } from '../../services/location.service';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import {
+  ListSkeleton,
+  ProfileSkeleton,
+  SkeletonPulse,
+} from '../../components/LoadingSkeleton';
 import { BottomSheetModalProvider } from '@gorhom/bottom-sheet';
 import { useIsFocused } from '@react-navigation/native';
 
@@ -355,19 +359,14 @@ function buildOpportunityFromPost(
 const ItemMediaLoadingSpinner: React.FC = () => {
   return (
     <View style={[styles.itemMediaSpinnerOverlay, { pointerEvents: 'none' }]}>
-      <ActivityIndicator size="large" color="#FFFFFF" />
+      <SkeletonPulse size={44} />
     </View>
   );
 };
 
-const PostsLoadingSpinner: React.FC = () => {
-  return (
-    <View style={styles.postsLoadingContainer}>
-      <ActivityIndicator size="large" color="#4A7DFF" />
-      <Text style={styles.postsLoadingText}>Loading posts...</Text>
-    </View>
-  );
-};
+const PostsLoadingSpinner: React.FC = () => (
+  <ListSkeleton count={3} lines={2} />
+);
 
 interface FullscreenItemProps {
   item: UserPost;
@@ -1473,8 +1472,9 @@ const UserProfileContent: React.FC<UserProfileContentProps> = ({
         edges={['top']}
       >
         <StatusBar barStyle="light-content" backgroundColor="#0B0B0D" />
-        <ActivityIndicator size="large" color="#4A7DFF" />
-        <Text style={styles.loadingText}>Loading profile...</Text>
+        <ScrollView showsVerticalScrollIndicator={false}>
+          <ProfileSkeleton />
+        </ScrollView>
       </SafeAreaView>
     );
   }

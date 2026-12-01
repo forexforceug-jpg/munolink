@@ -6,7 +6,6 @@ import {
   Text,
   StyleSheet,
   ScrollView,
-  ActivityIndicator,
   TouchableOpacity,
   Image,
   TextInput,
@@ -21,6 +20,10 @@ import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { backendData } from '../../../lib/backendData';
 import { useAuth } from '../../../context/AuthContext';
+import {
+  ListSkeleton,
+  SkeletonPulse,
+} from '../../../components/LoadingSkeleton';
 
 const { width, height } = Dimensions.get('window');
 
@@ -425,7 +428,7 @@ export const ReviewsBottomSheet: React.FC<ReviewsBottomSheetProps> = ({
           disabled={!newComment.trim() || isSubmitting}
         >
           {isSubmitting ? (
-            <ActivityIndicator size="small" color="#4A7DFF" />
+            <SkeletonPulse size={18} />
           ) : (
             <Ionicons
               name="send"
@@ -454,10 +457,7 @@ export const ReviewsBottomSheet: React.FC<ReviewsBottomSheetProps> = ({
         </View>
 
         {loading ? (
-          <View style={styles.loadingContainer}>
-            <ActivityIndicator size="large" color="#4A7DFF" />
-            <Text style={styles.loadingText}>Loading comments...</Text>
-          </View>
+          <ListSkeleton count={5} lines={2} />
         ) : error ? (
           <View style={styles.errorContainer}>
             <Text style={styles.errorIcon}>⚠️</Text>
@@ -545,10 +545,7 @@ export const ReviewsBottomSheet: React.FC<ReviewsBottomSheetProps> = ({
             )}
 
             {loading ? (
-              <View style={styles.loadingContainer}>
-                <ActivityIndicator size="large" color="#4A7DFF" />
-                <Text style={styles.loadingText}>Loading comments...</Text>
-              </View>
+              <ListSkeleton count={5} lines={2} />
             ) : error ? (
               <View style={styles.errorContainer}>
                 <Text style={styles.errorIcon}>⚠️</Text>

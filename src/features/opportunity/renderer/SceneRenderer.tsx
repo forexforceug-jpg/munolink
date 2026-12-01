@@ -1786,7 +1786,10 @@ const styles = StyleSheet.create({
   },
   dotActive: { backgroundColor: '#FFFFFF' },
   dotInactive: { width: 8 },
-  infoPanel: { alignSelf: 'stretch' },
+  infoPanel: {
+    alignSelf: 'stretch',
+    paddingBottom: 0,
+  },
   title: {
     color: '#FFFFFF',
     fontSize: 18,

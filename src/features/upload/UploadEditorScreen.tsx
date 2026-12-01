@@ -10,7 +10,6 @@ import {
   ScrollView,
   Dimensions,
   StatusBar,
-  ActivityIndicator,
   Platform,
   KeyboardAvoidingView,
 } from 'react-native';
@@ -20,6 +19,11 @@ import * as Haptics from 'expo-haptics';
 import { backendData } from '../../lib/backendData';
 import { useAuth } from '../../context/AuthContext';
 import { StyledAlert } from '../feed/components/StyledAlert';
+import { SkeletonPulse } from '../../components/LoadingSkeleton';
+import {
+  compressImage,
+  replaceFileExtension,
+} from '../../lib/imageCompression';
 
 const { height } = Dimensions.get('window');
 
@@ -60,20 +64,31 @@ async function uploadLocalFile(
   contentType: string
 ): Promise<{ publicUrl: string | null; error: string | null }> {
   try {
-    const blob = await uriToBlob(uri);
+    let uploadUri = uri;
+    let uploadPath = destinationPath;
+    let uploadType = contentType;
+
+    if (contentType.startsWith('image/')) {
+      const compressed = await compressImage(uri);
+      uploadUri = compressed.uri;
+      uploadPath = replaceFileExtension(destinationPath, compressed.extension);
+      uploadType = compressed.contentType;
+    }
+
+    const blob = await uriToBlob(uploadUri);
     if (!blob || blob.size === 0) {
       return { publicUrl: null, error: 'File is empty' };
     }
     const { error } = await backendData.storage
       .from('catalog-images')
-      .upload(destinationPath, blob, {
+      .upload(uploadPath, blob, {
         upsert: false,
-        contentType: blob.type || contentType,
+        contentType: uploadType,
       });
     if (error) return { publicUrl: null, error: error.message };
     const {
       data: { publicUrl },
-    } = backendData.storage.from('catalog-images').getPublicUrl(destinationPath);
+    } = backendData.storage.from('catalog-images').getPublicUrl(uploadPath);
     return { publicUrl, error: null };
   } catch (err: any) {
     return { publicUrl: null, error: err?.message || 'Upload failed' };
@@ -416,7 +431,7 @@ export const UploadEditorScreen = ({ navigation, route }: any) => {
           disabled={!canPost}
         >
           {saving ? (
-            <ActivityIndicator size="small" color="#FFFFFF" />
+            <SkeletonPulse size={16} color="rgba(255,255,255,0.7)" />
           ) : (
             <Text style={styles.postButtonText}>Post</Text>
           )}

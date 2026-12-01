@@ -8,7 +8,6 @@ import {
   TouchableOpacity,
   TextInput,
   StatusBar,
-  ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -20,6 +19,7 @@ import { useAuth } from '../../context/AuthContext';
 import { ResponsiveLayout } from '../../layouts/ResponsiveLayout';
 import { useBreakpoint } from '../../hooks/useBreakpoint';
 import { useStyledAlert } from '../feed/components/StyledAlert';
+import { SkeletonPulse } from '../../components/LoadingSkeleton';
 
 const COLORS = {
   bg: '#0D0D1A',
@@ -294,7 +294,7 @@ const SignInContent = ({ navigation }: any) => {
               style={styles.signInGradient}
             >
               {isLoading ? (
-                <ActivityIndicator color="#FFFFFF" />
+                <SkeletonPulse size={18} color="rgba(255,255,255,0.7)" />
               ) : (
                 <Text style={styles.signInButtonText}>Sign In</Text>
               )}
@@ -316,7 +316,7 @@ const SignInContent = ({ navigation }: any) => {
             disabled={isGoogleLoading}
           >
             {isGoogleLoading ? (
-              <ActivityIndicator color={COLORS.googleText} />
+              <SkeletonPulse size={18} color={COLORS.googleText} />
             ) : (
               <>
                 <Ionicons

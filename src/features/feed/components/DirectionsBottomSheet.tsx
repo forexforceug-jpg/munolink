@@ -11,10 +11,10 @@ import {
   Dimensions,
   Linking,
   Platform,
-  ActivityIndicator,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Opportunity } from '../../../services/feed.service';
+import { SkeletonLine } from '../../../components/LoadingSkeleton';
 
 const { width, height } = Dimensions.get('window');
 
@@ -320,8 +320,7 @@ export const DirectionsBottomSheet: React.FC<DirectionsBottomSheetProps> = ({
                   </Text>
                   {loading ? (
                     <View style={styles.loadingDistance}>
-                      <ActivityIndicator size="small" color="#4A7DFF" />
-                      <Text style={styles.loadingDistanceText}>Calculating...</Text>
+                      <SkeletonLine width={90} height={10} borderRadius={5} />
                     </View>
                   ) : (
                     <View style={styles.distanceBadge}>

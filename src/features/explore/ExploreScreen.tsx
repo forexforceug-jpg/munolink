@@ -19,7 +19,6 @@ import {
   StatusBar,
   useWindowDimensions,
   Image,
-  ActivityIndicator,
   Animated,
   Modal,
   Platform,
@@ -47,6 +46,11 @@ import {
   calculateDistance,
 } from '../../services/feed.service';
 import { locationService } from '../../services/location.service';
+import {
+  GridSkeleton,
+  SkeletonPulse,
+  ExploreGridSkeleton,
+} from '../../components/LoadingSkeleton';
 import * as Haptics from 'expo-haptics';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { BottomSheetModalProvider } from '@gorhom/bottom-sheet';
@@ -131,6 +135,52 @@ function resolvePostPriceType(item: ExplorePost): PriceType {
   }
   if (!item.price || item.price <= 0) return 'free';
   return 'fixed';
+}
+
+function mapOpportunityToExplorePost(opp: Opportunity): ExplorePost {
+  const images = opp.catalogImages || [];
+  const specs = (opp as any).specifications || {};
+  const rawPriceType = (opp as any).price_type ?? specs.price_type ?? null;
+
+  return {
+    id: opp.id,
+    user_id: opp.userId || '',
+    name: opp.title || 'Untitled',
+    description: opp.description || null,
+    price: opp.price ?? null,
+    currency: opp.currency || 'UGX',
+    images: images,
+    video: opp.video || null,
+    video_thumbnail: opp.video_thumbnail || null,
+    video_duration: opp.video_duration || null,
+    video_size: opp.video_size || null,
+    hashtags: opp.hashtags || [],
+    location: opp.area || null,
+    category: opp.category || null,
+    status: 'active',
+    like_count: opp.likeCount || 0,
+    view_count: opp.viewCount || 0,
+    share_count: opp.shareCount || 0,
+    comment_count: opp.commentCount || 0,
+    created_at: opp.createdAt || new Date().toISOString(),
+    updated_at: opp.createdAt || new Date().toISOString(),
+    user_full_name: opp.userFullName || 'User',
+    user_avatar: opp.userAvatar || null,
+    detected_category: opp.category || null,
+    detected_intent: null,
+    detected_tags: opp.hashtags || [],
+    userId: opp.userId || '',
+    userFullName: opp.userFullName || 'User',
+    userAvatar: opp.userAvatar || null,
+    imageUrl: images[0] || opp.video_thumbnail || '',
+    catalogImages: images,
+    user_cover_url: null,
+    distance: opp.distance,
+    saveCount: opp.saveCount || 0,
+    isSaved: opp.isSaved || false,
+    specifications: specs,
+    price_type: rawPriceType,
+  };
 }
 
 const DEFAULT_CATEGORIES = [
@@ -309,13 +359,11 @@ function buildOpportunityFromPost(
   };
 }
 
-const ItemMediaLoadingSpinner: React.FC = () => {
-  return (
-    <View style={[styles.itemMediaSpinnerOverlay, { pointerEvents: 'none' }]}>
-      <ActivityIndicator size="large" color="#FFFFFF" />
-    </View>
-  );
-};
+const ItemMediaLoadingSkeleton: React.FC = () => (
+  <View style={[styles.itemMediaSpinnerOverlay, { pointerEvents: 'none' }]}>
+    <SkeletonPulse size={42} />
+  </View>
+);
 
 interface FullscreenItemProps {
   item: ExplorePost;
@@ -473,7 +521,7 @@ const FullscreenItem: React.FC<FullscreenItemProps> = ({
         fillMode={isDesktop ? fillMode : 'contain'}
       />
 
-      {isItemLoading && isVisible && <ItemMediaLoadingSpinner />}
+      {isItemLoading && isVisible && <ItemMediaLoadingSkeleton />}
 
       {!isDesktop && (
         <View style={styles.actionRailWrapper}>
@@ -583,6 +631,17 @@ const ExploreContent: React.FC<ExploreContentProps> = ({
   const [refreshing, setRefreshing] = useState(false);
   const [gridScrollY, setGridScrollY] = useState(0);
 
+  // ✅ Explore pagination: load an initial page of posts, then load more
+  // posts as the user scrolls down the grid.
+  const EXPLORE_PAGE_LIMIT = 12;
+  const [explorePage, setExplorePage] = useState(0);
+  const [isLoadingMore, setIsLoadingMore] = useState(false);
+  const hasMoreExploreRef = useRef(true);
+  const loadingMoreRef = useRef(false);
+  const userCoordsRef = useRef<
+    { latitude: number; longitude: number } | undefined
+  >(undefined);
+
   // ✅ Mobile-only modal state. Never used when isDesktop is true.
   const [selectedOpportunity, setSelectedOpportunity] =
     useState<Opportunity | null>(null);
@@ -678,74 +737,38 @@ const ExploreContent: React.FC<ExploreContentProps> = ({
         console.log('⚠️ Could not get location for explore distances:', err);
       }
 
+      userCoordsRef.current = userCoords;
+
       const opportunities: Opportunity[] = await feedService.getOpportunities(
-        userCoords
+        userCoords,
+        EXPLORE_PAGE_LIMIT,
+        0
       );
 
       if (!opportunities || opportunities.length === 0) {
         setItems([]);
         setFilteredItems([]);
+        setExplorePage(0);
+        hasMoreExploreRef.current = false;
         setIsLoading(false);
         return;
       }
 
-      const posts: ExplorePost[] = opportunities.map((opp) => {
-        const images = opp.catalogImages || [];
-        const specs = (opp as any).specifications || {};
-        const rawPriceType =
-          (opp as any).price_type ?? specs.price_type ?? null;
+      const posts: ExplorePost[] = opportunities.map(
+        mapOpportunityToExplorePost
+      );
 
-        return {
-          id: opp.id,
-          user_id: opp.userId || '',
-          name: opp.title || 'Untitled',
-          description: opp.description || null,
-          price: opp.price ?? null,
-          currency: opp.currency || 'UGX',
-          images: images,
-          video: opp.video || null,
-          video_thumbnail: opp.video_thumbnail || null,
-          video_duration: opp.video_duration || null,
-          video_size: opp.video_size || null,
-          hashtags: opp.hashtags || [],
-          location: opp.area || null,
-          category: opp.category || null,
-          status: 'active',
-          like_count: opp.likeCount || 0,
-          view_count: opp.viewCount || 0,
-          share_count: opp.shareCount || 0,
-          comment_count: opp.commentCount || 0,
-          created_at: opp.createdAt || new Date().toISOString(),
-          updated_at: opp.createdAt || new Date().toISOString(),
-          user_full_name: opp.userFullName || 'User',
-          user_avatar: opp.userAvatar || null,
-          detected_category: opp.category || null,
-          detected_intent: null,
-          detected_tags: opp.hashtags || [],
-          userId: opp.userId || '',
-          userFullName: opp.userFullName || 'User',
-          userAvatar: opp.userAvatar || null,
-          imageUrl: images[0] || opp.video_thumbnail || '',
-          catalogImages: images,
-          user_cover_url: null,
-          distance: opp.distance,
-          saveCount: opp.saveCount || 0,
-          isSaved: opp.isSaved || false,
-          specifications: specs,
-          price_type: rawPriceType,
-        };
-      });
-
-            const shuffled = posts.sort(() => Math.random() - 0.5);
-      setItems(shuffled);
-      setFilteredItems(shuffled);
+      setItems(posts);
+      setFilteredItems(posts);
+      setExplorePage(0);
+      hasMoreExploreRef.current = opportunities.length >= EXPLORE_PAGE_LIMIT;
 
       // ✅ Dynamically generate categories from tags
-      if (shuffled.length > 0) {
+      if (posts.length > 0) {
         const tagCounts: Record<string, number> = {};
-        const totalUsers = new Set(shuffled.map((item) => item.user_id)).size;
+        const totalUsers = new Set(posts.map((item) => item.user_id)).size;
 
-        shuffled.forEach((item) => {
+        posts.forEach((item) => {
           if (item.hashtags && Array.isArray(item.hashtags)) {
             // Count unique tags per user to satisfy ">=30% of users"
             const uniqueItemTags = Array.from(new Set(item.hashtags));
@@ -784,6 +807,50 @@ const ExploreContent: React.FC<ExploreContentProps> = ({
   useEffect(() => {
     fetchData();
   }, [fetchData]);
+
+  const loadMoreExplore = useCallback(async () => {
+    if (
+      isLoading ||
+      loadingMoreRef.current ||
+      !hasMoreExploreRef.current
+    ) {
+      return;
+    }
+
+    loadingMoreRef.current = true;
+    setIsLoadingMore(true);
+
+    try {
+      const nextPage = explorePage + 1;
+      const opportunities = await feedService.getOpportunities(
+        userCoordsRef.current,
+        EXPLORE_PAGE_LIMIT,
+        nextPage * EXPLORE_PAGE_LIMIT
+      );
+
+      if (!opportunities || opportunities.length === 0) {
+        hasMoreExploreRef.current = false;
+        return;
+      }
+
+      const posts = opportunities.map(mapOpportunityToExplorePost);
+
+      setItems((prev) => {
+        const seen = new Set(prev.map((post) => post.id));
+        return [...prev, ...posts.filter((post) => !seen.has(post.id))];
+      });
+      setExplorePage(nextPage);
+
+      if (opportunities.length < EXPLORE_PAGE_LIMIT) {
+        hasMoreExploreRef.current = false;
+      }
+    } catch (err) {
+      if (__DEV__) console.error('❌ Explore load more failed:', err);
+    } finally {
+      loadingMoreRef.current = false;
+      setIsLoadingMore(false);
+    }
+  }, [explorePage, isLoading]);
 
   const handleRefresh = useCallback(async () => {
     if (refreshing) return;
@@ -1555,14 +1622,12 @@ const ExploreContent: React.FC<ExploreContentProps> = ({
       <SafeAreaView
         style={[
           styles.container,
-          styles.centered,
           Platform.OS === 'web' && styles.containerWeb,
         ]}
         edges={['top']}
       >
         <StatusBar barStyle="light-content" backgroundColor="#0B0B0D" />
-        <ActivityIndicator size="large" color="#D6DCE3" />
-        <Text style={styles.loadingText}>Loading explore...</Text>
+        <ExploreGridSkeleton cols={isDesktop ? DESKTOP_GRID_COLUMNS : 3} />
       </SafeAreaView>
     );
   }
@@ -1605,6 +1670,8 @@ const ExploreContent: React.FC<ExploreContentProps> = ({
           <FlatList
             ref={flatListRef}
             data={allItems}
+            onEndReached={loadMoreExplore}
+            onEndReachedThreshold={0.5}
             renderItem={({ item, index }) => (
               <View
                 style={{
@@ -1868,6 +1935,13 @@ const ExploreContent: React.FC<ExploreContentProps> = ({
         windowSize={5}
         initialNumToRender={8}
         ListHeaderComponent={ListHeader}
+        ListFooterComponent={
+          isLoadingMore ? (
+            <GridSkeleton cols={numColumns} count={numColumns * 2} />
+          ) : null
+        }
+        onEndReached={loadMoreExplore}
+        onEndReachedThreshold={0.6}
         onScroll={(e) => setGridScrollY(e.nativeEvent.contentOffset.y)}
         scrollEventThrottle={16}
         refreshControl={
@@ -1900,7 +1974,7 @@ const ExploreContent: React.FC<ExploreContentProps> = ({
           accessibilityLabel="Refresh explore"
         >
           {refreshing ? (
-            <ActivityIndicator size="small" color="#FFFFFF" />
+            <SkeletonPulse size={26} />
           ) : (
             <Ionicons name="refresh" size={22} color="#FFFFFF" />
           )}

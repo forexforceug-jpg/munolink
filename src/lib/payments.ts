@@ -8,6 +8,30 @@ type PaymentActionResult = {
   replayed?: boolean;
 };
 
+export type FlutterwaveConfig = {
+  enabled: boolean;
+  provider: 'flutterwave';
+  publicKey: string | null;
+  currency: string;
+  commissionPercent: number;
+  redirectUrl: string | null;
+};
+
+export type FlutterwaveCheckout = {
+  checkoutUrl: string;
+  reference: string;
+  transaction?: Record<string, any>;
+  split?: {
+    total: number;
+    commission: number;
+    seller: number;
+    rider: number;
+    sellerRatio: number;
+    riderRatio: number;
+  };
+  replayed?: boolean;
+};
+
 export const paymentsApi = {
   create: (input: {
     toUserId: string;
@@ -96,5 +120,55 @@ export const paymentsApi = {
     apiRequest<PaymentActionResult>("/payments/wallet/withdraw", {
       method: "POST",
       body: { amount, method },
+    }),
+
+  flutterwaveConfig: () =>
+    apiRequest<FlutterwaveConfig>("/payments/flutterwave/config", {
+      auth: false,
+    }),
+
+  initializeFlutterwave: (input: {
+    sellerId: string;
+    riderId?: string;
+    itemAmount: number;
+    deliveryFee?: number;
+    title: string;
+    listingId?: string;
+    sellerName?: string;
+    customerEmail?: string;
+    customerName?: string;
+    customerPhone?: string;
+    redirectUrl?: string;
+    tosAccepted: true;
+    idempotencyKey: string;
+  }) =>
+    apiRequest<FlutterwaveCheckout>("/payments/flutterwave/initialize", {
+      method: "POST",
+      body: input,
+    }),
+
+  verifyFlutterwave: (reference: string) =>
+    apiRequest<{
+      transaction: Record<string, any>;
+      provider?: Record<string, any>;
+      successful: boolean;
+    }>("/payments/flutterwave/verify", {
+      method: "POST",
+      body: { reference },
+    }),
+
+  refundFlutterwave: (input: {
+    reference: string;
+    amount?: number;
+    reason?: string;
+  }) =>
+    apiRequest<{
+      transaction: Record<string, any>;
+      refund?: Record<string, any> | null;
+      amount: number;
+      status: string;
+    }>("/payments/flutterwave/refund", {
+      method: "POST",
+      body: input,
     }),
 };

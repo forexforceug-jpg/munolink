@@ -11,7 +11,6 @@ import {
   Image,
   Dimensions,
   StatusBar,
-  ActivityIndicator,
   RefreshControl,
   Modal,
   TextInput,
@@ -48,6 +47,15 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { BottomSheetModalProvider } from '@gorhom/bottom-sheet';
 import { useIsFocused } from '@react-navigation/native';
 import { getTabBarHeight } from '../../navigation/tabBarLayout';
+import {
+  ListSkeleton,
+  ProfileSkeleton,
+  SkeletonPulse,
+} from '../../components/LoadingSkeleton';
+import {
+  compressImage,
+  replaceFileExtension,
+} from '../../lib/imageCompression';
 
 const { width, height } = Dimensions.get('window');
 
@@ -109,20 +117,31 @@ async function uploadLocalFile(
   contentType: string
 ): Promise<{ publicUrl: string | null; error: string | null }> {
   try {
-    const blob = await uriToBlob(uri);
+    let uploadUri = uri;
+    let uploadPath = destinationPath;
+    let uploadType = contentType;
+
+    if (contentType.startsWith('image/')) {
+      const compressed = await compressImage(uri);
+      uploadUri = compressed.uri;
+      uploadPath = replaceFileExtension(destinationPath, compressed.extension);
+      uploadType = compressed.contentType;
+    }
+
+    const blob = await uriToBlob(uploadUri);
     if (!blob || blob.size === 0) {
       return { publicUrl: null, error: 'File is empty' };
     }
     const { error } = await backendData.storage
       .from('catalog-images')
-      .upload(destinationPath, blob, {
+      .upload(uploadPath, blob, {
         upsert: false,
-        contentType: blob.type || contentType,
+        contentType: uploadType,
       });
     if (error) return { publicUrl: null, error: error.message };
     const {
       data: { publicUrl },
-    } = backendData.storage.from('catalog-images').getPublicUrl(destinationPath);
+    } = backendData.storage.from('catalog-images').getPublicUrl(uploadPath);
     return { publicUrl, error: null };
   } catch (err: any) {
     console.error('❌ uploadLocalFile error:', err);
@@ -443,7 +462,7 @@ const GuestAccountScreen = ({ navigation }: any) => {
 const ItemMediaLoadingSpinner: React.FC = () => {
   return (
     <View style={[styles.itemMediaSpinnerOverlay, { pointerEvents: 'none' }]}>
-      <ActivityIndicator size="large" color="#FFFFFF" />
+      <SkeletonPulse size={44} />
     </View>
   );
 };
@@ -2398,6 +2417,9 @@ const AccountContent: React.FC<AccountContentProps> = ({
       case 'help':
         navigation.navigate('HelpSupport');
         break;
+      case 'verification':
+        navigation.navigate('Verification');
+        break;
       case 'wallet':
         navigation.navigate('Pay');
         break;
@@ -3192,6 +3214,11 @@ const AccountContent: React.FC<AccountContentProps> = ({
       { key: 'addAccount', icon: 'person-add-outline', label: 'Add Account' },
       { key: 'help', icon: 'help-circle-outline', label: 'Help & Support' },
       {
+        key: 'verification',
+        icon: 'shield-checkmark-outline',
+        label: 'Verification',
+      },
+      {
         key: 'privacy',
         icon: 'shield-checkmark-outline',
         label: 'Privacy Policy',
@@ -3269,10 +3296,13 @@ const AccountContent: React.FC<AccountContentProps> = ({
         edges={['top']}
       >
         <StatusBar barStyle="light-content" backgroundColor="#0B0B0D" />
-        <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color="#4A7DFF" />
-          <Text style={styles.loadingText}>Loading...</Text>
-        </View>
+        <ScrollView
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={{ paddingBottom: 40 }}
+        >
+          <ProfileSkeleton />
+          <ListSkeleton count={4} lines={1} />
+        </ScrollView>
       </SafeAreaView>
     );
   }
@@ -3608,7 +3638,7 @@ const AccountContent: React.FC<AccountContentProps> = ({
             />
             <View style={styles.cameraButton}>
               {uploading ? (
-                <ActivityIndicator size="small" color="#FFFFFF" />
+                <SkeletonPulse size={16} />
               ) : (
                 <Ionicons name="camera" size={14} color="#FFFFFF" />
               )}

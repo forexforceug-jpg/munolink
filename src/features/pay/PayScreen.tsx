@@ -13,20 +13,26 @@ import {
   FlatList,
   Dimensions,
   RefreshControl,
-  ActivityIndicator,
+  Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { randomUUID } from 'expo-crypto';
+import * as WebBrowser from 'expo-web-browser';
+import * as Linking from 'expo-linking';
 import { useAuth } from '../../context/AuthContext';
 import { ResponsiveLayout } from '../../layouts/ResponsiveLayout';
 import { useBreakpoint } from '../../hooks/useBreakpoint';
 import { useSidebarSearch } from '../search/useSidebarSearch';
 import { backendData } from '../../lib/backendData';
-import { paymentsApi } from '../../lib/payments';
+import { paymentsApi, type FlutterwaveConfig } from '../../lib/payments';
 import { StyledAlert } from '../feed/components/StyledAlert';
 import { useFocusEffect } from '@react-navigation/native';
+import {
+  ListSkeleton,
+  SkeletonPulse,
+} from '../../components/LoadingSkeleton';
 
 const { width, height } = Dimensions.get('window');
 
@@ -419,6 +425,8 @@ const PayContent = ({ navigation, route }: any) => {
   const [checkoutUnitPrice, setCheckoutUnitPrice] = useState('');
   const [checkoutQuantity, setCheckoutQuantity] = useState(1);
   const [checkoutSubmitting, setCheckoutSubmitting] = useState(false);
+  const [flutterwaveConfig, setFlutterwaveConfig] =
+    useState<FlutterwaveConfig | null>(null);
   const [selectedFilter, setSelectedFilter] = useState('All');
   const [activeTab, setActiveTab] = useState<'pending' | 'locked' | 'completed' | 'disputed'>(
     'pending'
@@ -429,6 +437,7 @@ const PayContent = ({ navigation, route }: any) => {
   const [timeRemainingMap, setTimeRemainingMap] = useState<Record<string, number>>({});
   const checkoutIdempotencyKeyRef = useRef(randomUUID());
   const consumedCheckoutRef = useRef<CheckoutParams | null>(null);
+  const consumedFlutterwaveRef = useRef<string | null>(null);
 
   // ✅ StyledAlert state
   const [styledAlertConfig, setStyledAlertConfig] = useState<{
@@ -471,6 +480,21 @@ const PayContent = ({ navigation, route }: any) => {
 
   const hideStyledAlert = useCallback(() => {
     setStyledAlertConfig((prev) => ({ ...prev, visible: false }));
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    paymentsApi
+      .flutterwaveConfig()
+      .then((config) => {
+        if (!cancelled) setFlutterwaveConfig(config);
+      })
+      .catch(() => {
+        if (!cancelled) setFlutterwaveConfig(null);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   useEffect(() => {
@@ -843,6 +867,85 @@ const PayContent = ({ navigation, route }: any) => {
     await loadAllData();
     setRefreshing(false);
   }, [loadAllData]);
+
+  // A Flutterwave checkout returns through a browser redirect (web) or a
+  // deep link (native). Verify the reference and refresh the wallet.
+  useEffect(() => {
+    const reference = route?.params?.flutterwaveReference;
+    if (typeof reference !== 'string' || !reference) return;
+    if (consumedFlutterwaveRef.current === reference) return;
+    if (!isAuthenticated || !user?.id) return;
+
+    consumedFlutterwaveRef.current = reference;
+    const statusHint = String(
+      route?.params?.flutterwaveStatus || ''
+    ).toLowerCase();
+    navigation.setParams?.({
+      flutterwaveReference: undefined,
+      flutterwaveStatus: undefined,
+    });
+
+    (async () => {
+      try {
+        const verified = await paymentsApi.verifyFlutterwave(reference);
+        await loadAllData();
+        if (verified.successful) {
+          showStyledAlert({
+            title: 'Payment successful',
+            message:
+              'Your Flutterwave payment was confirmed and your transaction history has been updated.',
+            icon: 'checkmark-circle-outline',
+            iconColor: '#2ECC71',
+            buttons: [
+              { text: 'Done', style: 'primary', onPress: hideStyledAlert },
+            ],
+          });
+          return;
+        }
+        if (statusHint === 'cancelled' || statusHint === 'failed') {
+          showStyledAlert({
+            title: 'Payment not completed',
+            message:
+              'Flutterwave reported that this checkout was not completed. You have not been charged.',
+            icon: 'information-circle-outline',
+            iconColor: '#AAB4C0',
+            buttons: [
+              { text: 'OK', style: 'primary', onPress: hideStyledAlert },
+            ],
+          });
+          return;
+        }
+        showStyledAlert({
+          title: 'Payment pending',
+          message:
+            'Flutterwave has not confirmed this payment yet. If you were charged, pull to refresh in a moment.',
+          icon: 'time-outline',
+          iconColor: '#F5A623',
+          buttons: [{ text: 'OK', style: 'primary', onPress: hideStyledAlert }],
+        });
+      } catch (error) {
+        showStyledAlert({
+          title: 'Could not confirm payment',
+          message:
+            error instanceof Error
+              ? error.message
+              : 'Please check your transactions before trying again.',
+          icon: 'alert-circle-outline',
+          iconColor: '#E74C3C',
+          buttons: [{ text: 'OK', style: 'primary', onPress: hideStyledAlert }],
+        });
+      }
+    })();
+  }, [
+    route?.params?.flutterwaveReference,
+    route?.params?.flutterwaveStatus,
+    isAuthenticated,
+    user?.id,
+    loadAllData,
+    navigation,
+    showStyledAlert,
+    hideStyledAlert,
+  ]);
 
   useEffect(() => {
     const computeRemaining = () => {
@@ -1276,7 +1379,8 @@ const PayContent = ({ navigation, route }: any) => {
       });
       return;
     }
-    if (total > walletBalance) {
+    const useFlutterwave = Boolean(flutterwaveConfig?.enabled);
+    if (!useFlutterwave && total > walletBalance) {
       showStyledAlert({
         title: 'Insufficient wallet balance',
         message: `Your wallet has UGX ${walletBalance.toLocaleString()}. Add funds or adjust the order to continue.`,
@@ -1302,18 +1406,125 @@ const PayContent = ({ navigation, route }: any) => {
       title: 'Confirm checkout',
       message:
         `Pay UGX ${total.toLocaleString()} directly to ${checkout.sellerName || 'the seller'}?\n\n` +
-        `${checkout.title} · ${quantity} × UGX ${payableUnitPrice.toLocaleString()}`,
-      icon: 'wallet-outline',
+        `${checkout.title} - ${quantity} x UGX ${payableUnitPrice.toLocaleString()}` +
+        (useFlutterwave
+          ? '\n\nYou will be redirected to Flutterwave to pay securely by card or mobile money.'
+          : ''),
+      icon: useFlutterwave ? 'card-outline' : 'wallet-outline',
       iconColor: '#4A7DFF',
       buttons: [
         { text: 'Cancel', style: 'cancel', onPress: hideStyledAlert },
         {
-          text: 'Pay now',
+          text: useFlutterwave ? 'Pay securely' : 'Pay now',
           style: 'primary',
           onPress: async () => {
             hideStyledAlert();
             setCheckoutSubmitting(true);
             try {
+              if (useFlutterwave) {
+                const redirectUrl =
+                  Platform.OS === 'web'
+                    ? (() => {
+                        const browser = globalThis as any;
+                        return `${browser?.location?.origin || 'https://www.munolink.com'}/`;
+                      })()
+                    : Linking.createURL('payment-callback');
+
+                const initialized = await paymentsApi.initializeFlutterwave({
+                  sellerId: checkout.sellerId,
+                  itemAmount: total,
+                  title: checkout.title,
+                  sellerName: checkout.sellerName,
+                  customerEmail: user.email || undefined,
+                  customerName: (user as any)?.user_metadata?.full_name || undefined,
+                  customerPhone: (user as any)?.phone || undefined,
+                  redirectUrl,
+                  tosAccepted: true,
+                  idempotencyKey: checkoutIdempotencyKeyRef.current,
+                });
+                if (!initialized.checkoutUrl) {
+                  throw new Error(
+                    'Flutterwave did not return a checkout link. Check the seller payout account.',
+                  );
+                }
+
+                if (Platform.OS === 'web') {
+                  const browser = globalThis as any;
+                  if (browser?.location?.assign) {
+                    browser.location.assign(initialized.checkoutUrl);
+                  }
+                  return;
+                }
+
+                const browserResult = await WebBrowser.openAuthSessionAsync(
+                  initialized.checkoutUrl,
+                  redirectUrl,
+                );
+                if (browserResult.type !== 'success') {
+                  setCheckoutSubmitting(false);
+                  showStyledAlert({
+                    title: 'Checkout not completed',
+                    message:
+                      'You closed the payment page before completing the transaction. Your order was not charged.',
+                    icon: 'information-circle-outline',
+                    iconColor: '#AAB4C0',
+                    buttons: [
+                      { text: 'OK', style: 'primary', onPress: hideStyledAlert },
+                    ],
+                  });
+                  return;
+                }
+
+                const verified = await paymentsApi.verifyFlutterwave(
+                  initialized.reference,
+                );
+                if (!verified.successful) {
+                  throw new Error(
+                    'Flutterwave has not confirmed this payment yet. If you were charged, pull to refresh in a moment.',
+                  );
+                }
+
+                const confirmed = verified.transaction || initialized.transaction;
+                const completedTransaction: Transaction = {
+                  id: String(confirmed?.id || initialized.reference),
+                  type: 'payment',
+                  merchant: checkout.sellerName || 'Seller',
+                  amount: -total,
+                  date:
+                    (confirmed?.created_at as string | undefined) ||
+                    new Date().toISOString(),
+                  status: 'completed',
+                  method: 'Flutterwave',
+                  reference: initialized.reference,
+                  user_id: user.id,
+                  buyer_id: user.id,
+                  seller_id: checkout.sellerId,
+                  is_me_buyer: true,
+                };
+                setCompletedTransactions((current) => [
+                  completedTransaction,
+                  ...current,
+                ]);
+                setTransactions((current) => [
+                  completedTransaction,
+                  ...current,
+                ]);
+                setShowCheckout(false);
+                setCheckoutQuantity(1);
+                checkoutIdempotencyKeyRef.current = randomUUID();
+                showStyledAlert({
+                  title: 'Payment successful',
+                  message: `UGX ${total.toLocaleString()} was paid securely through Flutterwave to ${checkout.sellerName || 'the seller'}.`,
+                  icon: 'checkmark-circle-outline',
+                  iconColor: '#2ECC71',
+                  buttons: [
+                    { text: 'Done', style: 'primary', onPress: hideStyledAlert },
+                  ],
+                });
+                loadAllData();
+                return;
+              }
+
               const result = await paymentsApi.transfer({
                 toUserId: checkout.sellerId,
                 amount: total,
@@ -1379,11 +1590,14 @@ const PayContent = ({ navigation, route }: any) => {
     checkoutSubmitting,
     checkout,
     user?.id,
+    user?.email,
     checkoutUnitPrice,
     checkoutQuantity,
     walletBalance,
+    flutterwaveConfig?.enabled,
     showStyledAlert,
     hideStyledAlert,
+    loadAllData,
   ]);
 
   const filteredTransactions = useMemo(() => {
@@ -1450,7 +1664,11 @@ const PayContent = ({ navigation, route }: any) => {
             <View style={styles.modalHeader}>
               <View>
                 <Text style={styles.modalTitle}>Checkout</Text>
-                <Text style={styles.checkoutSubtitle}>Pay directly from your Munolink Wallet</Text>
+                <Text style={styles.checkoutSubtitle}>
+                  {flutterwaveConfig?.enabled
+                    ? 'Secure checkout powered by Flutterwave'
+                    : 'Pay directly from your Munolink Wallet'}
+                </Text>
               </View>
               <TouchableOpacity
                 onPress={() => setShowCheckout(false)}
@@ -1534,9 +1752,13 @@ const PayContent = ({ navigation, route }: any) => {
 
               <View style={styles.checkoutSummary}>
                 <View style={styles.checkoutSummaryRow}>
-                  <Text style={styles.checkoutSummaryLabel}>Available balance</Text>
+                  <Text style={styles.checkoutSummaryLabel}>
+                    {flutterwaveConfig?.enabled ? 'Payment method' : 'Available balance'}
+                  </Text>
                   <Text style={styles.checkoutSummaryValue}>
-                    UGX {walletBalance.toLocaleString()}
+                    {flutterwaveConfig?.enabled
+                      ? 'Flutterwave'
+                      : `UGX ${walletBalance.toLocaleString()}`}
                   </Text>
                 </View>
                 <View style={styles.checkoutDivider} />
@@ -1564,12 +1786,20 @@ const PayContent = ({ navigation, route }: any) => {
                   style={styles.fundGradient}
                 >
                   {checkoutSubmitting ? (
-                    <ActivityIndicator size="small" color="#FFFFFF" />
+                    <SkeletonPulse size={18} />
                   ) : (
-                    <Ionicons name="wallet-outline" size={18} color="#FFFFFF" />
+                    <Ionicons
+                      name={flutterwaveConfig?.enabled ? 'card-outline' : 'wallet-outline'}
+                      size={18}
+                      color="#FFFFFF"
+                    />
                   )}
                   <Text style={styles.fundButtonText}>
-                    {checkoutSubmitting ? 'Processing...' : 'Pay from wallet'}
+                    {checkoutSubmitting
+                      ? 'Processing...'
+                      : flutterwaveConfig?.enabled
+                        ? 'Pay securely'
+                        : 'Pay from wallet'}
                   </Text>
                 </LinearGradient>
               </TouchableOpacity>
@@ -1885,8 +2115,7 @@ const PayContent = ({ navigation, route }: any) => {
   if (loading) {
     return (
       <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color="#4A7DFF" />
-        <Text style={styles.loadingText}>Loading...</Text>
+        <ListSkeleton count={6} lines={1} />
       </View>
     );
   }

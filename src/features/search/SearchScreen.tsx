@@ -11,7 +11,6 @@ import {
   ScrollView,
   Dimensions,
   StatusBar,
-  ActivityIndicator,
   Animated,
   Keyboard,
   Platform,
@@ -26,6 +25,12 @@ import { useAuth } from '../../context/AuthContext';
 import { backendData } from '../../lib/backendData';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { BottomSheetModalProvider } from '@gorhom/bottom-sheet';
+import {
+  PageSkeleton,
+  SkeletonLine,
+  SkeletonPulse,
+  TypingSkeleton,
+} from '../../components/LoadingSkeleton';
 
 const { width: screenWidth, height: screenHeight } = Dimensions.get('window');
 
@@ -246,6 +251,14 @@ const SearchContent = ({
   const [isLoadingPopular, setIsLoadingPopular] = useState(false);
   const [catalogPosts, setCatalogPosts] = useState<CatalogPost[]>([]);
   const [isLoadingCatalog, setIsLoadingCatalog] = useState(true);
+  
+  // Debounced search query
+  const [debouncedSearchQuery, setDebouncedSearchQuery] = useState('');
+  const debounceTimeout = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  
+  // Typing state
+  const [isTyping, setIsTyping] = useState(false);
+  const typingTimeout = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   
   const inputRef = useRef<TextInput>(null);
   const searchContainerRef = useRef<View>(null);
@@ -484,6 +497,14 @@ const SearchContent = ({
     loadPopularSearches();
   }, [loadRecentSearches, loadPopularSearches]);
 
+  // Debounce search query
+  useEffect(() => {
+    const timeout = setTimeout(() => {
+      setDebouncedSearchQuery(searchQuery);
+    }, 300);
+    return () => clearTimeout(timeout);
+  }, [searchQuery]);
+
   const timeAgo = (date: Date): string => {
     const seconds = Math.floor((new Date().getTime() - date.getTime()) / 1000);
     
@@ -507,7 +528,7 @@ const SearchContent = ({
 
   // Get suggestions as user types
   useEffect(() => {
-    if (searchQuery.length > 1 && catalogPosts.length > 0) {
+    if (debouncedSearchQuery.length > 1 && catalogPosts.length > 0) {
       const lowerPartial = searchQuery.toLowerCase();
       const suggestionsSet = new Set<string>();
       
@@ -989,10 +1010,9 @@ const SearchContent = ({
         >
           <StatusBar barStyle="light-content" backgroundColor="#0B0B0D" />
           {renderHeader()}
-          <View style={styles.loadingContainer}>
-            <ActivityIndicator size="large" color="#D6DCE3" />
-            <Text style={styles.loadingText}>Loading search...</Text>
-          </View>
+          <ScrollView showsVerticalScrollIndicator={false}>
+            <PageSkeleton count={6} variant="grid" />
+          </ScrollView>
         </SafeAreaView>
       </Animated.View>
     );
@@ -1034,6 +1054,7 @@ const SearchContent = ({
             returnKeyType="search"
             autoFocus
             onFocus={() => {
+              setIsTyping(true);
               if (!isPanel || searchQuery.length > 0) {
                 setShowSuggestions(true);
               }
@@ -1077,8 +1098,13 @@ const SearchContent = ({
       {isLoading && (
         <View style={styles.loadingOverlay}>
           <View style={styles.loadingCard}>
-            <ActivityIndicator size="large" color="#D6DCE3" />
-            <Text style={styles.loadingOverlayText}>Searching...</Text>
+            <SkeletonLine width={150} height={13} borderRadius={7} />
+            <SkeletonLine
+              width={110}
+              height={10}
+              borderRadius={5}
+              style={{ marginTop: 10 }}
+            />
           </View>
         </View>
       )}
@@ -1103,7 +1129,11 @@ const SearchContent = ({
                 <Text style={styles.sectionTitle}>Trending searches</Text>
               </View>
               {isLoadingPopular && (
-                <ActivityIndicator size="small" color="#AAB4C0" />
+                <View style={styles.loadingPopularContainer}>
+                  <SkeletonPulse size={20} />
+                  <SkeletonLine width={60} height={8} borderRadius={4} style={{ marginTop: 4 }} />
+                  <SkeletonLine width={50} height={8} borderRadius={4} style={{ marginTop: 4 }} />
+                </View>
               )}
             </View>
             <View style={styles.trendingGrid}>
@@ -1124,6 +1154,9 @@ const SearchContent = ({
               {suggestedPrompts.map((item) => (
                 <SuggestedPrompt key={item.id} item={item} onPress={handlePromptPress} />
               ))}
+              {isTyping && (
+                <TypingSkeleton numberOfLines={1} width="70%" style={{ marginTop: 8 }} />
+              )}
             </View>
           </View>
 
@@ -1385,6 +1418,13 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '500',
   },
+  clearAllButton: {
+    marginTop: 8,
+    paddingVertical: 8,
+    paddingHorizontal: 16,
+    backgroundColor: 'rgba(239,68,68,0.1)',
+    borderRadius: 20,
+  },
 
   scrollContent: {
     paddingHorizontal: 16,
@@ -1503,5 +1543,11 @@ const styles = StyleSheet.create({
   },
   bottomSpacer: {
     height: 40,
+  },
+  loadingPopularContainer: {
+    height: 30,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
   },
 });

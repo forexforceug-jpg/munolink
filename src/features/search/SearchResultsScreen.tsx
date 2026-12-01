@@ -19,7 +19,6 @@ import {
   Image,
   useWindowDimensions,
   ScrollView,
-  ActivityIndicator,
   ViewToken,
   ViewabilityConfig,
 } from 'react-native';
@@ -38,6 +37,10 @@ import { StyledAlert } from '../feed/components/StyledAlert';
 import * as Haptics from 'expo-haptics';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { BottomSheetModalProvider } from '@gorhom/bottom-sheet';
+import {
+  PageSkeleton,
+  SkeletonPulse,
+} from '../../components/LoadingSkeleton';
 import { ResponsiveLayout } from '../../layouts/ResponsiveLayout';
 import { useIsFocused } from '@react-navigation/native';
 
@@ -272,7 +275,7 @@ const GridResultCard = React.memo(({ item, onPress }: any) => {
 const ItemMediaLoadingSpinner: React.FC = () => {
   return (
     <View style={[styles.itemMediaSpinnerOverlay, { pointerEvents: 'none' }]}>
-      <ActivityIndicator size="large" color="#FFFFFF" />
+      <SkeletonPulse size={44} />
     </View>
   );
 };
@@ -1202,8 +1205,9 @@ const SearchResultsContent: React.FC<SearchResultsContentProps> = ({
         edges={['top']}
       >
         <StatusBar barStyle="light-content" backgroundColor="#0B0B0D" />
-        <ActivityIndicator size="large" color="#4A7DFF" />
-        <Text style={styles.loadingText}>Loading results...</Text>
+        <ScrollView showsVerticalScrollIndicator={false}>
+          <PageSkeleton count={6} variant="grid" />
+        </ScrollView>
       </SafeAreaView>
     );
   }

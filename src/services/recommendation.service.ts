@@ -4,6 +4,17 @@ import { backendData } from '../lib/backendData';
 import { Opportunity } from './feed.service';
 import { locationService, UserLocation } from './location.service';
 import { mapItemType } from '../utils/typeHelpers';
+import {
+  DEFAULT_RECOMMENDATION_WEIGHTS,
+  RecommendationWeights,
+  getRecommendationWeights,
+} from './recommendationSettings.service';
+
+let activeWeights: RecommendationWeights = { ...DEFAULT_RECOMMENDATION_WEIGHTS };
+
+async function loadActiveWeights(): Promise<void> {
+  activeWeights = await getRecommendationWeights();
+}
 
 export interface UserPreferences {
   categories: string[];
@@ -350,6 +361,7 @@ export const recommendationService = {
     userId: string,
     userLocation?: UserLocation | null
   ): Promise<Opportunity[]> {
+    await loadActiveWeights();
     const preferences = await this.getUserPreferences(userId);
     const location = userLocation || preferences?.location || locationService.getCachedLocation();
 
@@ -437,8 +449,8 @@ export const recommendationService = {
   calculateScoreImproved(opp: Opportunity, preferences: UserPreferences, location: UserLocation | null): number {
     let score = 0;
 
-    // 1. Category match (25% weight)
-    const categoryWeight = 25;
+    // 1. Category match (admin-weighted)
+    const categoryWeight = (activeWeights.category / 20) * 25;
     if (preferences.categories.length > 0) {
       const categoryMatch = preferences.categories.some((cat: string) => 
         opp.category?.toLowerCase().includes(cat.toLowerCase())
@@ -470,8 +482,8 @@ export const recommendationService = {
       score += typeWeight * 0.3;
     }
 
-    // 4. Behavioral relevance (20% weight)
-    const behaviorWeight = 20;
+    // 4. Behavioral relevance (admin-weighted)
+    const behaviorWeight = activeWeights.behavior;
     let behaviorScore = 0;
     
     const isSaved = preferences.savedItems.includes(opp.id);
@@ -501,8 +513,8 @@ export const recommendationService = {
     }
     score += Math.min(behaviorScore, behaviorWeight);
 
-    // 5. Freshness (10% weight)
-    const freshnessWeight = 10;
+    // 5. Freshness (admin-weighted)
+    const freshnessWeight = (activeWeights.freshness / 15) * 10;
     const daysOld = opp.createdAt
       ? (Date.now() - new Date(opp.createdAt).getTime()) / (1000 * 60 * 60 * 24)
       : 30;
@@ -516,8 +528,8 @@ export const recommendationService = {
       score += freshnessWeight * 0.2;
     }
 
-    // 6. Rating/Quality (10% weight)
-    const ratingWeight = 10;
+    // 6. Rating/Quality (admin-weighted)
+    const ratingWeight = activeWeights.rating;
     if (opp.rating && opp.rating > 4.5) {
       score += ratingWeight;
     } else if (opp.rating && opp.rating > 4.0) {
@@ -530,8 +542,8 @@ export const recommendationService = {
       score += ratingWeight * 0.2;
     }
 
-    // 7. Location bonus (5% weight) - USES EXACT LOCATION
-    const locationWeight = 5;
+    // 7. Location bonus (admin-weighted) - USES EXACT LOCATION
+    const locationWeight = (activeWeights.proximity / 10) * 5;
     let locationScore = 0;
 
     const effectiveLocation = location || preferences.location;
@@ -570,8 +582,8 @@ export const recommendationService = {
 
     score += locationScore;
 
-    if (opp.isFeatured) score += 15;
-    if (opp.userIsVerified) score += 5;
+    if (opp.isFeatured) score += activeWeights.featured;
+    if (opp.userIsVerified) score += activeWeights.verification;
 
     return Math.min(Math.round(score), 100);
   },
@@ -584,6 +596,7 @@ export const recommendationService = {
     location: UserLocation | null,
     userId?: string
   ): Promise<Opportunity[]> {
+    await loadActiveWeights();
     if (!location) {
       if (userId) {
         return await this.getPersonalizedRecommendations(opportunities, userId);
@@ -594,6 +607,7 @@ export const recommendationService = {
     console.log(`📍 Getting location-based recommendations for: ${location.city || location.formattedAddress}`);
 
     // Score each opportunity based on location
+    const proximityMultiplier = activeWeights.proximity / 10;
     const scored = opportunities.map((opp) => {
       let score = 0;
       
@@ -606,15 +620,15 @@ export const recommendationService = {
         
         // ✅ Exact city match (highest priority)
         if (cityLower && areaLower.includes(cityLower)) {
-          score += 50;
+          score += 50 * proximityMultiplier;
         } 
         // ✅ Region match
         else if (regionLower && areaLower.includes(regionLower)) {
-          score += 30;
+          score += 30 * proximityMultiplier;
         }
         // ✅ Country match (default)
         else if (countryLower && areaLower.includes(countryLower)) {
-          score += 15;
+          score += 15 * proximityMultiplier;
         }
         // ✅ Partial match (e.g., "Kampala" matches "Kampala Central")
         else if (cityLower) {
@@ -626,29 +640,31 @@ export const recommendationService = {
               break;
             }
           }
-          if (hasPartial) score += 25;
+          if (hasPartial) score += 25 * proximityMultiplier;
         }
       }
       
       // Add freshness bonus
+      const freshnessMultiplier = activeWeights.freshness / 15;
       if (opp.createdAt) {
         const daysOld = (Date.now() - new Date(opp.createdAt).getTime()) / (1000 * 60 * 60 * 24);
-        if (daysOld < 7) score += 20;
-        else if (daysOld < 14) score += 10;
-        else if (daysOld < 30) score += 5;
+        if (daysOld < 7) score += 20 * freshnessMultiplier;
+        else if (daysOld < 14) score += 10 * freshnessMultiplier;
+        else if (daysOld < 30) score += 5 * freshnessMultiplier;
       }
       
       // Add rating bonus
-      if (opp.rating && opp.rating > 4.5) score += 20;
-      else if (opp.rating && opp.rating > 4.0) score += 15;
-      else if (opp.rating && opp.rating > 3.0) score += 10;
+      const ratingMultiplier = activeWeights.rating / 10;
+      if (opp.rating && opp.rating > 4.5) score += 20 * ratingMultiplier;
+      else if (opp.rating && opp.rating > 4.0) score += 15 * ratingMultiplier;
+      else if (opp.rating && opp.rating > 3.0) score += 10 * ratingMultiplier;
       
       // Add stock bonus
       if (opp.inStock !== false) score += 10;
 
       // Admin-approved featured posts and blue-tick sellers rank higher.
-      if (opp.isFeatured) score += 40;
-      if (opp.userIsVerified) score += 8;
+      if (opp.isFeatured) score += activeWeights.featured * 2;
+      if (opp.userIsVerified) score += activeWeights.verification;
 
       return { ...opp, score };
     });
@@ -694,10 +710,11 @@ export const recommendationService = {
   // ============================================================
   // GET NEW USER RECOMMENDATIONS
   // ============================================================
-  getNewUserRecommendations(
+  async getNewUserRecommendations(
     opportunities: Opportunity[],
     userLocation?: UserLocation | null
-  ): Opportunity[] {
+  ): Promise<Opportunity[]> {
+    await loadActiveWeights();
     const shuffled = this.shuffleArray([...opportunities]);
     const location = userLocation || locationService.getCachedLocation();
 
@@ -762,8 +779,8 @@ export const recommendationService = {
   calculateNewUserScoreImproved(opp: Opportunity, location: UserLocation | null): number {
     let score = 0;
 
-    // Location weight (25%) - USES EXACT LOCATION
-    const locationWeight = 25;
+    // Location weight (admin-weighted) - USES EXACT LOCATION
+    const locationWeight = (activeWeights.proximity / 10) * 25;
     let locationScore = 0;
 
     if (location?.city && opp.area) {
@@ -789,8 +806,8 @@ export const recommendationService = {
 
     score += locationScore;
 
-    // Freshness (20%)
-    const freshnessWeight = 20;
+    // Freshness (admin-weighted)
+    const freshnessWeight = (activeWeights.freshness / 15) * 20;
     const daysOld = opp.createdAt
       ? (Date.now() - new Date(opp.createdAt).getTime()) / (1000 * 60 * 60 * 24)
       : 30;
@@ -804,8 +821,8 @@ export const recommendationService = {
       score += freshnessWeight * 0.2;
     }
 
-    // Rating (20%)
-    const ratingWeight = 20;
+    // Rating (admin-weighted)
+    const ratingWeight = (activeWeights.rating / 10) * 20;
     if (opp.rating && opp.rating > 4.5) {
       score += ratingWeight;
     } else if (opp.rating && opp.rating > 4.0) {
@@ -832,8 +849,8 @@ export const recommendationService = {
       score += imageWeight * 0.2;
     }
 
-    if (opp.isFeatured) score += 20;
-    if (opp.userIsVerified) score += 5;
+    if (opp.isFeatured) score += activeWeights.featured;
+    if (opp.userIsVerified) score += activeWeights.verification;
 
     return Math.min(Math.round(score), 100);
   },

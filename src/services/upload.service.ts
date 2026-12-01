@@ -3,6 +3,17 @@
 import { backendData } from '../lib/backendData';
 import * as ImagePicker from 'expo-image-picker';
 import { Platform, Alert } from 'react-native';
+import {
+  compressImage,
+  replaceFileExtension,
+  type CompressionFormat,
+} from '../lib/imageCompression';
+
+interface UploadImageOptions {
+  format?: CompressionFormat;
+  maxDimension?: number;
+  compress?: number;
+}
 
 export interface UploadResult {
   url: string;
@@ -14,6 +25,7 @@ class UploadService {
   private readonly BUCKETS = {
     AVATARS: 'avatars',
     SHOP_LOGOS: 'shop_logos',
+    VERIFICATION_DOCUMENTS: 'verification-documents',
   };
 
   async requestPermissions(): Promise<boolean> {
@@ -50,30 +62,30 @@ class UploadService {
   async uploadImage(
     file: ImagePicker.ImagePickerAsset,
     bucket: string,
-    path: string
+    path: string,
+    options?: UploadImageOptions
   ): Promise<UploadResult | null> {
     try {
+      const compressed = await compressImage(file.uri, options);
+      const uploadPath = replaceFileExtension(path, compressed.extension);
+
       let fileData: Blob | Uint8Array;
-      let contentType: string;
 
       if (Platform.OS === 'web') {
-        const response = await fetch(file.uri);
-        const blob = await response.blob();
-        fileData = blob;
-        contentType = blob.type || 'image/jpeg';
+        const response = await fetch(compressed.uri);
+        fileData = await response.blob();
       } else {
-        const response = await fetch(file.uri);
+        const response = await fetch(compressed.uri);
         const blob = await response.blob();
         const arrayBuffer = await blob.arrayBuffer();
         fileData = new Uint8Array(arrayBuffer);
-        contentType = blob.type || 'image/jpeg';
       }
 
       const { data, error } = await backendData.storage
         .from(bucket)
-        .upload(path, fileData, {
-          contentType: contentType,
-          cacheControl: '3600',
+        .upload(uploadPath, fileData, {
+          contentType: compressed.contentType,
+          cacheControl: '31536000',
           upsert: true,
         });
 
@@ -84,11 +96,11 @@ class UploadService {
 
       const { data: { publicUrl } } = backendData.storage
         .from(bucket)
-        .getPublicUrl(path);
+        .getPublicUrl(uploadPath);
 
       return {
         url: publicUrl,
-        path: data?.path || path,
+        path: data?.path || uploadPath,
         bucket: bucket,
       };
     } catch (error) {
@@ -101,16 +113,35 @@ class UploadService {
     userId: string,
     file: ImagePicker.ImagePickerAsset
   ): Promise<UploadResult | null> {
-    const path = `${userId}/avatar_${Date.now()}.jpg`;
-    return this.uploadImage(file, this.BUCKETS.AVATARS, path);
+    const path = `${userId}/avatar_${Date.now()}.webp`;
+    return this.uploadImage(file, this.BUCKETS.AVATARS, path, {
+      maxDimension: 1024,
+    });
   }
 
   async uploadShopLogo(
     shopId: string,
     file: ImagePicker.ImagePickerAsset
   ): Promise<UploadResult | null> {
-    const path = `${shopId}/logo_${Date.now()}.jpg`;
-    return this.uploadImage(file, this.BUCKETS.SHOP_LOGOS, path);
+    const path = `${shopId}/logo_${Date.now()}.webp`;
+    return this.uploadImage(file, this.BUCKETS.SHOP_LOGOS, path, {
+      maxDimension: 1024,
+    });
+  }
+
+  async uploadVerificationDocument(
+    userId: string,
+    documentType: string,
+    file: ImagePicker.ImagePickerAsset
+  ): Promise<UploadResult | null> {
+    const safeType = documentType.replace(/[^a-z0-9_-]/gi, '_');
+    const path = `${userId}/${safeType}_${Date.now()}.png`;
+    return this.uploadImage(
+      file,
+      this.BUCKETS.VERIFICATION_DOCUMENTS,
+      path,
+      { format: 'png', maxDimension: 2400 }
+    );
   }
 
   async updateUserAvatar(userId: string, avatarUrl: string): Promise<boolean> {

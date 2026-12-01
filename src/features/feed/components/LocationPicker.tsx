@@ -9,7 +9,6 @@ import {
   FlatList,
   TextInput,
   StyleSheet,
-  ActivityIndicator,
   Dimensions,
   Platform,
   StatusBar,
@@ -17,6 +16,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { locationService, UserLocation } from '../../../services/location.service';
+import { SkeletonLine } from '../../../components/LoadingSkeleton';
 
 const { height: screenHeight } = Dimensions.get('window');
 
@@ -239,7 +239,7 @@ export const LocationPicker: React.FC<LocationPickerProps> = ({
             </Text>
           </View>
           {isGettingGps && (
-            <ActivityIndicator size="small" color="#4A7DFF" />
+            <SkeletonLine width={56} height={10} borderRadius={5} />
           )}
           {isSelected && !isGettingGps && (
             <Ionicons name="checkmark-circle" size={20} color="#4A7DFF" />
@@ -295,7 +295,12 @@ export const LocationPicker: React.FC<LocationPickerProps> = ({
             </TouchableOpacity>
           )}
           {isSearching && (
-            <ActivityIndicator size="small" color="#4A7DFF" style={{ marginLeft: 8 }} />
+            <SkeletonLine
+              width={40}
+              height={10}
+              borderRadius={5}
+              style={{ marginLeft: 8 }}
+            />
           )}
         </View>
 

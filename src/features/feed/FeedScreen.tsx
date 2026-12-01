@@ -19,9 +19,12 @@ import {
 } from '../opportunity/renderer/SceneRenderer';
 import { GuestPromptCard } from './components/GuestPromptCard';
 import {
+  FeedPostSkeleton,
+  SkeletonPulse,
+} from '../../components/LoadingSkeleton';
+import {
   View,
   StyleSheet,
-  ActivityIndicator,
   Text,
   TouchableOpacity,
   Share,
@@ -101,22 +104,17 @@ const VIEWABILITY_CONFIG: ViewabilityConfig = {
   minimumViewTime: 300,
 };
 
-const TikTokLoadingSkeleton: React.FC<{ label?: string }> = ({ label }) => {
-  return (
-    <View style={styles.tiktokLoaderContainer}>
-      <ActivityIndicator size="large" color="#FFFFFF" />
-      {label ? <Text style={styles.tiktokLoaderLabel}>{label}</Text> : null}
-    </View>
-  );
-};
+const TikTokLoadingSkeleton: React.FC<{ desktop?: boolean }> = ({ desktop }) => (
+  <View style={styles.tiktokLoaderContainer}>
+    <FeedPostSkeleton desktop={desktop} />
+  </View>
+);
 
-const ItemMediaLoadingSpinner: React.FC = () => {
-  return (
-    <View style={[styles.itemMediaSpinnerOverlay, { pointerEvents: 'none' }]}>
-      <ActivityIndicator size="large" color="#FFFFFF" />
-    </View>
-  );
-};
+const ItemMediaLoadingSkeleton: React.FC = () => (
+  <View style={[styles.itemMediaSpinnerOverlay, { pointerEvents: 'none' }]}>
+    <SkeletonPulse size={42} />
+  </View>
+);
 
 export const FeedScreen = ({ navigation, route }: FeedScreenProps) => {
   const { height, width } = useWindowDimensions();
@@ -217,6 +215,17 @@ export const FeedScreen = ({ navigation, route }: FeedScreenProps) => {
   const [refreshing, setRefreshing] = useState(false);
   const [feedVersion, setFeedVersion] = useState(0);
 
+  // ✅ Feed pagination: load current + next post first (2 items), then more pages
+  // as the user scrolls. This keeps database reads bounded instead of reading
+  // the entire catalog on every open.
+  const FEED_FIRST_LIMIT = 2;
+  const FEED_PAGE_LIMIT = 4;
+  const [feedPage, setFeedPage] = useState(0);
+  const hasMoreFeedRef = useRef(true);
+  const feedLimit = feedPage === 0 ? FEED_FIRST_LIMIT : FEED_PAGE_LIMIT;
+  const feedOffset =
+    feedPage === 0 ? 0 : FEED_FIRST_LIMIT + (feedPage - 1) * FEED_PAGE_LIMIT;
+
   const [styledAlertConfig, setStyledAlertConfig] = useState<{
     visible: boolean;
     title: string;
@@ -290,7 +299,7 @@ export const FeedScreen = ({ navigation, route }: FeedScreenProps) => {
     error: queryError,
     status: queryStatus,
   } = useQuery({
-    queryKey: ['opportunities'],
+    queryKey: ['opportunities', feedPage],
     queryFn: async () => {
       let userCoords: { latitude: number; longitude: number } | undefined;
       try {
@@ -301,7 +310,7 @@ export const FeedScreen = ({ navigation, route }: FeedScreenProps) => {
       } catch (err) {
         console.log('⚠️ Could not get location for distances:', err);
       }
-      return feedService.getOpportunities(userCoords);
+      return feedService.getOpportunities(userCoords, feedLimit, feedOffset);
     },
   });
 
@@ -359,7 +368,7 @@ export const FeedScreen = ({ navigation, route }: FeedScreenProps) => {
                     location
                   );
               } else {
-                result = recommendationService.getNewUserRecommendations(
+                result = await recommendationService.getNewUserRecommendations(
                   data,
                   location
                 );
@@ -383,6 +392,8 @@ export const FeedScreen = ({ navigation, route }: FeedScreenProps) => {
                 return opp;
               });
 
+              setFeedPage(0);
+              hasMoreFeedRef.current = true;
               setOpportunities(withDistances);
             } catch (error) {
               console.error('Error refreshing recommendations:', error);
@@ -480,14 +491,12 @@ export const FeedScreen = ({ navigation, route }: FeedScreenProps) => {
         /* ignore */
       }
 
-      let raw: Opportunity[] = [];
-      const svc: any = feedService as any;
-      if (typeof svc.getOpportunitiesByUserIds === 'function') {
-        raw = await svc.getOpportunitiesByUserIds(followedIds, userCoords);
-      } else {
-        const all = await feedService.getOpportunities(userCoords);
-        raw = all.filter((o) => followedIds.includes(o.userId));
-      }
+      const raw = await feedService.getOpportunities(
+        userCoords,
+        2,
+        0,
+        followedIds,
+      );
 
       setFollowingOpportunities(raw || []);
     } catch (err) {
@@ -508,6 +517,9 @@ export const FeedScreen = ({ navigation, route }: FeedScreenProps) => {
     setCurrentIndex(0);
     setContextPanelView(null);
     setFeedVersion((v) => v + 1);
+    // ✅ Reset pagination when the feed tab changes.
+    setFeedPage(0);
+    hasMoreFeedRef.current = true;
     requestAnimationFrame(() => {
       try {
         flatListRef.current?.scrollToOffset({ offset: 0, animated: false });
@@ -731,6 +743,9 @@ export const FeedScreen = ({ navigation, route }: FeedScreenProps) => {
   const handleRefresh = useCallback(async () => {
     if (refreshing) return;
     setRefreshing(true);
+    // ✅ Reset pagination on refresh.
+    setFeedPage(0);
+    hasMoreFeedRef.current = true;
 
     try {
       if (activeFeed === 'following') {
@@ -770,7 +785,7 @@ export const FeedScreen = ({ navigation, route }: FeedScreenProps) => {
           }
         } else {
           const anon =
-            recommendationService.getNewUserRecommendations(freshRaw);
+            await recommendationService.getNewUserRecommendations(freshRaw);
           if (anon && anon.length > 0) result = anon;
         }
       } catch (err) {
@@ -826,8 +841,21 @@ export const FeedScreen = ({ navigation, route }: FeedScreenProps) => {
     setCurrentIndex,
   ]);
 
+  const isLoadingMore = queryFetching && feedPage > 0;
+  const canLoadMore = hasMoreFeedRef.current && !isLoadingMore;
+
+  const loadMoreFeed = useCallback(() => {
+    if (!canLoadMore) return;
+    setFeedPage((p) => p + 1);
+  }, [canLoadMore]);
+
   useEffect(() => {
     if (!data || data.length === 0) return;
+
+    // ✅ Track whether more pages exist (a short page means the end).
+    if (data.length < feedLimit) {
+      hasMoreFeedRef.current = false;
+    }
 
     if (recommendationsAppliedForRef.current === data) return;
     if (recommendationsRunningRef.current) return;
@@ -858,11 +886,17 @@ export const FeedScreen = ({ navigation, route }: FeedScreenProps) => {
             }
           }
         } else {
-          result = recommendationService.getNewUserRecommendations(data);
+          result = await recommendationService.getNewUserRecommendations(data);
         }
 
         if (result && result.length > 0) {
-          setOpportunities(result);
+          // Page 0 replaces the feed; subsequent pages append as the user scrolls.
+          if (feedPage === 0) {
+            setOpportunities(result);
+          } else {
+            const currentOpps = useFeedStore.getState().opportunities;
+            setOpportunities([...currentOpps, ...result]);
+          }
         }
       } catch (error) {
         console.error('❌ Error applying recommendations:', error);
@@ -870,7 +904,7 @@ export const FeedScreen = ({ navigation, route }: FeedScreenProps) => {
         recommendationsRunningRef.current = false;
       }
     })();
-  }, [data, user?.id, setOpportunities]);
+  }, [data, user?.id, setOpportunities, feedPage, feedLimit]);
 
   const trackOpportunityView = useCallback(
     async (opportunity: Opportunity) => {
@@ -1719,7 +1753,7 @@ export const FeedScreen = ({ navigation, route }: FeedScreenProps) => {
             isVisible={isVisible}
           />
 
-          {isItemLoading && isVisible && <ItemMediaLoadingSpinner />}
+          {isItemLoading && isVisible && <ItemMediaLoadingSkeleton />}
 
           {!isDesktop && (
             <View
@@ -1898,7 +1932,7 @@ export const FeedScreen = ({ navigation, route }: FeedScreenProps) => {
         ]}
       >
         <StatusBar barStyle="light-content" backgroundColor="#000000" />
-        <TikTokLoadingSkeleton />
+        <TikTokLoadingSkeleton desktop={isDesktop} />
       </View>
     );
   }
@@ -2082,7 +2116,7 @@ export const FeedScreen = ({ navigation, route }: FeedScreenProps) => {
               <View style={styles.followingEmptyContainer}>
                 {isLoadingFollowing ? (
                   <>
-                    <ActivityIndicator size="large" color="#FFFFFF" />
+                    <SkeletonPulse size={40} />
                     <Text style={styles.followingEmptySubtext}>
                       Loading Following feed…
                     </Text>
@@ -2157,6 +2191,13 @@ export const FeedScreen = ({ navigation, route }: FeedScreenProps) => {
                   windowSize={isDesktop ? 5 : 3}
                   onScrollToIndexFailed={handleScrollToIndexFailed}
                   scrollEventThrottle={32}
+                  onEndReached={loadMoreFeed}
+                  onEndReachedThreshold={0.5}
+                  ListFooterComponent={isLoadingMore ? (
+                    <View style={styles.feedLoaderFooter}>
+                      <SkeletonPulse size={36} />
+                    </View>
+                  ) : null}
                   {...(Platform.OS !== 'web'
                     ? { overScrollMode: 'always' }
                     : {})}
@@ -2189,7 +2230,7 @@ export const FeedScreen = ({ navigation, route }: FeedScreenProps) => {
                   accessibilityLabel="Refresh feed"
                 >
                   {refreshing ? (
-                    <ActivityIndicator size="small" color="#FFFFFF" />
+                    <SkeletonPulse size={26} />
                   ) : (
                     <Ionicons name="refresh" size={22} color="#FFFFFF" />
                   )}
@@ -2291,8 +2332,7 @@ const styles = StyleSheet.create({
   tiktokLoaderContainer: {
     flex: 1,
     backgroundColor: '#000000',
-    justifyContent: 'center',
-    alignItems: 'center',
+    overflow: 'hidden',
   },
   tiktokLoaderLabel: {
     color: 'rgba(255,255,255,0.7)',
@@ -2307,6 +2347,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     zIndex: 100,
     backgroundColor: 'rgba(0,0,0,0.35)',
+  },
+  feedLoaderFooter: {
+    paddingVertical: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   topBarGradient: {
     ...Platform.select({

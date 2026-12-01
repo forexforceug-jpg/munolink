@@ -10,7 +10,6 @@ import {
   Image,
   StatusBar,
   TextInput,
-  ActivityIndicator,
   Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -22,6 +21,10 @@ import { useBreakpoint } from '../../hooks/useBreakpoint';
 import { backendData } from '../../lib/backendData';
 import { StyledAlert } from '../feed/components/StyledAlert';
 import * as ImagePicker from 'expo-image-picker';
+import {
+  ProfileSkeleton,
+  SkeletonPulse,
+} from '../../components/LoadingSkeleton';
 
 const ProfileContent = ({ navigation }: any) => {
   const { user } = useAuth();
@@ -345,8 +348,7 @@ const ProfileContent = ({ navigation }: any) => {
       <View
         style={[styles.loadingContainer, isDesktop && styles.desktopContainer]}
       >
-        <ActivityIndicator size="large" color="#4A7DFF" />
-        <Text style={styles.loadingText}>Loading profile...</Text>
+        <ProfileSkeleton />
       </View>
     );
   }
@@ -384,7 +386,7 @@ const ProfileContent = ({ navigation }: any) => {
             <Image source={{ uri: avatarDisplayUrl }} style={styles.avatar} />
             <View style={styles.cameraButton}>
               {uploading ? (
-                <ActivityIndicator size="small" color="#FFFFFF" />
+                <SkeletonPulse size={18} />
               ) : (
                 <Ionicons name="camera" size={18} color="#FFFFFF" />
               )}
@@ -432,7 +434,7 @@ const ProfileContent = ({ navigation }: any) => {
             style={styles.saveGradient}
           >
             {saving ? (
-              <ActivityIndicator color="#FFFFFF" />
+              <SkeletonPulse size={20} />
             ) : (
               <Text style={styles.saveButtonText}>Save Changes</Text>
             )}

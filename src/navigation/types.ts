@@ -19,6 +19,8 @@ export type MainTabParamList = {
     | {
         checkout?: CheckoutRouteParams;
         pendingPaymentId?: string;
+        flutterwaveReference?: string;
+        flutterwaveStatus?: string;
       }
     | undefined;
   Inbox: { userId?: string; userName?: string; shopId?: string } | undefined;
@@ -45,6 +47,7 @@ export type RootStackParamList = {
   };
   Profile: undefined;
   HelpSupport: undefined;
+  Verification: undefined;
   Inbox: {
     userId?: string;
     userName?: string;
@@ -54,7 +57,13 @@ export type RootStackParamList = {
     userId: string;
     userName?: string;
   };
-  PayScreen: { checkout?: CheckoutRouteParams } | undefined;
+  PayScreen:
+    | {
+        checkout?: CheckoutRouteParams;
+        flutterwaveReference?: string;
+        flutterwaveStatus?: string;
+      }
+    | undefined;
 
   UploadCamera: undefined;
   UploadEditor: {

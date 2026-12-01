@@ -8,7 +8,6 @@ import {
   TouchableOpacity,
   TextInput,
   StatusBar,
-  ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -20,6 +19,7 @@ import { useAuth } from '../../context/AuthContext';
 import { ResponsiveLayout } from '../../layouts/ResponsiveLayout';
 import { useBreakpoint } from '../../hooks/useBreakpoint';
 import { useStyledAlert } from '../feed/components/StyledAlert';
+import { SkeletonPulse } from '../../components/LoadingSkeleton';
 
 const COLORS = {
   bg: '#0D0D1A',
@@ -352,7 +352,7 @@ const ForgotPasswordContent = ({ navigation }: any) => {
           style={styles.primaryGradient}
         >
           {isLoading ? (
-            <ActivityIndicator color="#FFFFFF" />
+            <SkeletonPulse size={18} color="rgba(255,255,255,0.7)" />
           ) : (
             <Text style={styles.primaryText}>Send Reset Code</Text>
           )}
@@ -417,7 +417,7 @@ const ForgotPasswordContent = ({ navigation }: any) => {
           style={styles.primaryGradient}
         >
           {isLoading ? (
-            <ActivityIndicator color="#FFFFFF" />
+            <SkeletonPulse size={18} color="rgba(255,255,255,0.7)" />
           ) : (
             <Text style={styles.primaryText}>Verify Code</Text>
           )}
@@ -536,7 +536,7 @@ const ForgotPasswordContent = ({ navigation }: any) => {
           style={styles.primaryGradient}
         >
           {isLoading ? (
-            <ActivityIndicator color="#FFFFFF" />
+            <SkeletonPulse size={18} color="rgba(255,255,255,0.7)" />
           ) : (
             <Text style={styles.primaryText}>Update Password</Text>
           )}

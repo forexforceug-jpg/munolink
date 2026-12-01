@@ -10,6 +10,7 @@ import { JoinScreen } from '../features/auth/JoinScreen';
 import { SignInScreen } from '../features/auth/SignInScreen';
 import { ProfileScreen } from '../features/profile/ProfileScreen';
 import { HelpSupportScreen } from '../features/help/HelpSupportScreen';
+import { VerificationScreen } from '../features/account/VerificationScreen';
 import { InboxScreen } from '../features/inbox/InboxScreen';
 import { PayScreen } from '../features/pay/PayScreen';
 import { UploadCameraScreen } from '../features/upload/UploadCameraScreen';
@@ -55,6 +56,7 @@ export const RootNavigator = () => {
       {/* Account */}
       <Stack.Screen name="Profile" component={ProfileScreen} />
       <Stack.Screen name="HelpSupport" component={HelpSupportScreen} />
+      <Stack.Screen name="Verification" component={VerificationScreen} />
       <Stack.Screen name="Inbox" component={InboxScreen} />
 
       {/* User Profile */}

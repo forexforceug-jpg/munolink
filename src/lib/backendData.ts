@@ -37,6 +37,35 @@ type QueryBody = {
   ignoreDuplicates: boolean;
 };
 
+const SELECT_CACHE_TTL_MS = 25_000;
+const SELECT_CACHE_MAX_ENTRIES = 120;
+
+type SelectCacheEntry = {
+  expiresAt: number;
+  result: QueryResult;
+};
+
+const selectCache = new Map<string, SelectCacheEntry>();
+
+function invalidateSelectCache(table: string) {
+  const prefix = `${table}|`;
+  for (const key of Array.from(selectCache.keys())) {
+    if (key.startsWith(prefix)) selectCache.delete(key);
+  }
+}
+
+function pruneSelectCache() {
+  const now = Date.now();
+  for (const [key, entry] of Array.from(selectCache.entries())) {
+    if (entry.expiresAt <= now) selectCache.delete(key);
+  }
+  while (selectCache.size > SELECT_CACHE_MAX_ENTRIES) {
+    const oldest = selectCache.keys().next().value;
+    if (oldest === undefined) break;
+    selectCache.delete(oldest);
+  }
+}
+
 class BackendQueryBuilder implements PromiseLike<QueryResult> {
   private readonly body: QueryBody;
 
@@ -210,11 +239,34 @@ class BackendQueryBuilder implements PromiseLike<QueryResult> {
   }
 
   private async execute(): Promise<QueryResult> {
+    const isRealtimePoll = this.body.select === "*" && this.body.limit >= 200;
+    const isSelect =
+      this.body.operation === "select" && !this.body.head && !isRealtimePoll;
+    const cacheKey = `${this.body.table}|${JSON.stringify(this.body)}`;
+
+    if (isSelect) {
+      const cached = selectCache.get(cacheKey);
+      if (cached && cached.expiresAt > Date.now()) {
+        return cached.result;
+      }
+      if (cached) selectCache.delete(cacheKey);
+    }
+
     try {
-      return await apiRequest<QueryResult>("/data/query", {
+      const result = await apiRequest<QueryResult>("/data/query", {
         method: "POST",
         body: this.body,
       });
+      if (isSelect && !result.error) {
+        selectCache.set(cacheKey, {
+          expiresAt: Date.now() + SELECT_CACHE_TTL_MS,
+          result,
+        });
+        pruneSelectCache();
+      } else if (!isSelect) {
+        invalidateSelectCache(this.body.table);
+      }
+      return result;
     } catch (error) {
       return {
         data: null,

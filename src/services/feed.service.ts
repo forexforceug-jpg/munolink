@@ -168,19 +168,37 @@ export function getTrendingOpportunities(
 export const feedService = {
   /**
    * Get opportunities with distance from user
+   *
+   * @param userLocation - optional user coordinates
+   * @param limit - max number of catalog rows to return (page size)
+   * @param offset - catalog row offset for pagination
    */
-  getOpportunities: async (userLocation?: {
-    latitude: number;
-    longitude: number;
-  }): Promise<Opportunity[]> => {
+  getOpportunities: async (
+    userLocation?: {
+      latitude: number;
+      longitude: number;
+    },
+    limit = 20,
+    offset = 0,
+    authorIds?: string[],
+  ): Promise<Opportunity[]> => {
     try {
-      console.log('🔄 Fetching opportunities from catalog...');
+      console.log(
+        `🔄 Fetching opportunities from catalog (limit=${limit}, offset=${offset})...`,
+      );
 
-      const { data: catalogPosts, error: catalogError } = await backendData
+      let catalogQuery = backendData
         .from('catalog')
         .select('*')
-        .eq('status', 'active')
-        .order('created_at', { ascending: false });
+        .eq('status', 'active');
+
+      if (authorIds && authorIds.length > 0) {
+        catalogQuery = catalogQuery.in('user_id', authorIds);
+      }
+
+      const { data: catalogPosts, error: catalogError } = await catalogQuery
+        .order('created_at', { ascending: false })
+        .range(offset, offset + limit - 1);
 
       if (catalogError) {
         console.error('❌ Error fetching catalog posts:', catalogError);
@@ -216,7 +234,7 @@ export const feedService = {
       if (userIds.length > 0) {
         const { data: users, error: usersError } = await backendData
           .from('users')
-          .select('id, full_name, avatar_url, latitude, longitude, phone_number, kyc_verified')
+          .select('id, full_name, avatar_url, latitude, longitude')
           .in('id', userIds);
 
         if (usersError) {

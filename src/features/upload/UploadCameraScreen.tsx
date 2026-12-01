@@ -16,7 +16,6 @@ import {
   TextInput,
   Dimensions,
   StatusBar,
-  ActivityIndicator,
   Platform,
   ScrollView,
   PanResponder,
@@ -38,6 +37,7 @@ import * as Haptics from 'expo-haptics';
 import { useIsFocused } from '@react-navigation/native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { captureRef } from 'react-native-view-shot';
+import { SkeletonPulse } from '../../components/LoadingSkeleton';
 import { StyledAlert } from '../feed/components/StyledAlert';
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
@@ -509,7 +509,7 @@ const ThumbnailStrip: React.FC<ThumbnailStripProps> = ({
             )}
             {processingIndex === idx && (
               <View style={styles.thumbnailProcessingOverlay}>
-                <ActivityIndicator size="small" color="#FFFFFF" />
+                <SkeletonPulse size={16} color="rgba(255,255,255,0.7)" />
               </View>
             )}
           </TouchableOpacity>
@@ -1742,7 +1742,7 @@ export const UploadCameraScreen = ({ navigation }: any) => {
   if (!cameraPermission) {
     return (
       <View style={styles.centered}>
-        <ActivityIndicator size="large" color="#FFFFFF" />
+        <SkeletonPulse size={72} color="rgba(255,255,255,0.25)" />
       </View>
     );
   }
@@ -1992,7 +1992,7 @@ export const UploadCameraScreen = ({ navigation }: any) => {
             disabled={isFinalizing}
           >
             {isFinalizing ? (
-              <ActivityIndicator size="small" color="#FFFFFF" />
+              <SkeletonPulse size={16} color="rgba(255,255,255,0.7)" />
             ) : (
               <>
                 <Text style={styles.nextButtonText}>Next</Text>
@@ -2249,7 +2249,7 @@ export const UploadCameraScreen = ({ navigation }: any) => {
 
       {isCapturing && (
         <View style={[styles.captureOverlay, { pointerEvents: 'none' }]}>
-          <ActivityIndicator size="large" color="#FFFFFF" />
+          <SkeletonPulse size={72} color="rgba(255,255,255,0.35)" />
         </View>
       )}
 

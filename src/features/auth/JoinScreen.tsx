@@ -11,7 +11,6 @@ import {
   StatusBar,
   KeyboardAvoidingView,
   Platform,
-  ActivityIndicator,
   ScrollView,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -21,6 +20,7 @@ import { useAuth } from '../../context/AuthContext';
 import { ResponsiveLayout } from '../../layouts/ResponsiveLayout';
 import { useBreakpoint } from '../../hooks/useBreakpoint';
 import { useStyledAlert } from '../feed/components/StyledAlert';
+import { SkeletonPulse } from '../../components/LoadingSkeleton';
 
 const { width } = Dimensions.get('window');
 
@@ -489,7 +489,7 @@ const JoinContent = ({ navigation }: any) => {
         disabled={isLoading || !canSubmit}
       >
         {isLoading ? (
-          <ActivityIndicator color="#FFFFFF" />
+          <SkeletonPulse size={18} color="rgba(255,255,255,0.7)" />
         ) : (
           <Text style={styles.continueButtonText}>
             {method === 'phone' ? 'Send Code' : 'Create Account'}
@@ -512,7 +512,7 @@ const JoinContent = ({ navigation }: any) => {
         disabled={isGoogleLoading}
       >
         {isGoogleLoading ? (
-          <ActivityIndicator color={COLORS.googleText} />
+          <SkeletonPulse size={18} color={COLORS.googleText} />
         ) : (
           <>
             <Ionicons name="logo-google" size={20} color={COLORS.googleText} />
@@ -593,8 +593,7 @@ const JoinContent = ({ navigation }: any) => {
 
       {isLoading ? (
         <View style={styles.verifyLoading}>
-          <ActivityIndicator color={COLORS.accent} />
-          <Text style={styles.verifyLoadingText}>Verifying...</Text>
+          <SkeletonPulse size={18} />
         </View>
       ) : (
         <TouchableOpacity
